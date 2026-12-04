@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="地震モニター">
+<meta name="theme-color" content="#070c18">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>地震モニター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* 地震モニター（iPhone版）：Mac版と同じ色と決まりで、地震のときにひと目で分かる画面 */
+:root{--bg:#070c18;--panel:#0f1729;--line:#22304d;--text:#e8eefc;--sub:#8fa0c2}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.5 "BIZ UDPGothic","Hiragino Kaku Gothic ProN",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0b1328;border-bottom:1px solid var(--line)}
+header img{height:22px;max-width:110px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px}
+header h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+.clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#5dff8a;white-space:nowrap}
+.place{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:13px;color:var(--sub);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.place b{color:var(--text)}
+button{font:inherit;font-weight:700;color:var(--text);background:#1a2742;border:1px solid #33456b;border-radius:6px;padding:10px 12px;min-height:44px}
+button.small{min-height:34px;padding:4px 10px;font-size:13px}
+.sound{margin:10px 12px;padding:12px;border-radius:6px;background:#3a2a00;color:#ffe58a;font-weight:700;text-align:center}
+.sound button{margin-top:8px;width:100%;background:#ffcc00;color:#1a1a1a;border:0}
+.tbar{padding:10px 12px;font-weight:700;text-align:center;background:#0b1328;border-bottom:1px solid var(--line)}
+.tbar.warn,.tbar.major{background:#d0001a;color:#fff}.tbar.watch{background:#ffe600;color:#222}.tbar.check{background:#5b4a00;color:#ffe58a}
+.tbar small{display:block;font-weight:400;font-size:12px;margin-top:4px}
+#eew{display:none;margin:10px 12px;padding:12px;border-radius:8px;background:#b30012;color:#fff}
+#eew.show{display:block}#eew.cancel{background:#4a5878}
+#eew h2{margin:0 0 4px;font-size:22px;text-align:center;border:3px solid #fff;padding:4px}
+#eew .test{background:#fff;color:#b30012;text-align:center;font-weight:700;margin:6px 0;border-radius:4px}
+#eew .row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+#eew .b{background:rgba(0,0,0,.25);border-radius:6px;padding:6px 8px}
+#eew .b.me{background:#fff;color:#7a0010;grid-column:1/-1}
+#eew .k{font-size:11px;opacity:.9}#eew .v{font-size:20px;font-weight:700}
+#eew .cd{font-size:34px;font-weight:700}
+#eew .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+#eew .btns button{background:#fff;color:#b30012;border:0}
+.card{margin:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card h3{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.card h3 small{margin-left:auto;color:var(--sub);font-weight:400}
+.mapbox{position:relative;height:min(92vw,460px);background:#0a1224}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%}
+.lbl{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;border-radius:3px;padding:0 4px;border:1px solid #0b1020;white-space:nowrap;pointer-events:none}
+.info{padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.big{width:74px;height:74px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;font-weight:700;line-height:1}
+.big small{font-size:10px;font-weight:400;margin-bottom:4px}
+.info .nm{font-size:18px;font-weight:700}.info .mt{color:var(--sub);font-size:13px}
+.q{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.q.sel{background:#16223d}.q .s{height:40px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.q .nm{font-weight:700}.q .mt{color:var(--sub);font-size:12px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 12px}
+.tools a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:6px;background:#1a2742;border:1px solid #33456b;color:var(--text);font-weight:700;text-decoration:none;text-align:center;padding:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px;font-size:11px}
+.legend span{padding:0 5px;border-radius:3px}
+footer{padding:12px;color:var(--sub);font-size:11px;line-height:1.6}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(92vw,420px)}
+dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <img src="hyperai-logo.svg" alt="HYPER AI CREATION">
+  <h1>地震モニター</h1>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+<div class="place">あなたの場所：<b id="placeName">調べています…</b>
+  <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
+
+<div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
+  <button id="btnSound">音をオンにする</button></div>
+
+<div class="tbar" id="tbar">読み込み中…</div>
+
+<section id="eew">
+  <h2 id="eTitle">緊急地震速報</h2>
+  <div class="test" id="eTest" style="display:none">【試し】これは本物ではありません</div>
+  <div id="eMsg" style="text-align:center;font-weight:700">強い揺れに警戒　頭を守って机の下へ</div>
+  <div class="row">
+    <div class="b" style="grid-column:1/-1"><div class="k">震源（地震が起きた所）</div><div class="v" id="eHypo">—</div></div>
+    <div class="b"><div class="k">推定マグニチュード</div><div class="v" id="eMag">—</div></div>
+    <div class="b"><div class="k">予想される最大の震度</div><div class="v" id="eMax">—</div></div>
+    <div class="b me" id="eMe"><div class="k" id="eMeK">あなたの場所</div><div class="v" id="eMeV">—</div></div>
+    <div class="b me" id="eCdBox"><div class="k">大きな揺れが来るまで</div><div class="cd" id="eCd">—</div></div>
+  </div>
+  <div class="btns"><button id="eStop">音を止める</button><button id="eClose">とじる</button></div>
+  <div style="font-size:11px;margin-top:6px" id="eMeta"></div>
+</section>
+
+<section class="card">
+  <h3 id="mapTitle">各地の震度<small id="listTime"></small></h3>
+  <div class="mapbox" id="mapbox"><svg id="map"></svg><svg id="waves"></svg><div id="lbls"></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="info" id="info"></div>
+</section>
+
+<div class="tools">
+  <a href="http://www.kmoni.bosai.go.jp/" target="_blank" rel="noopener">強震モニタ（公式）を開く</a>
+  <button id="btnWake">画面をつけたままにする</button>
+  <button id="btnTest">警報の試し</button>
+  <button id="btnStop">音を止める</button>
+</div>
+
+<section class="card">
+  <h3>最近の地震（新しい順）<small id="srcNote"></small></h3>
+  <div id="qlist"><div class="q"><div></div><div class="mt">読み込み中…</div></div></div>
+</section>
+
+<footer>
+  出どころ：地震・津波・緊急地震速報＝気象庁（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
+  このページは自分で地震を予測しません。気象庁の発表をそのまま出しています。<br>
+  ページを開いている間だけ動きます。閉じているときの知らせは、iPhoneの「緊急速報」や防災アプリを使ってください。
+</footer>
+
+<dialog id="dlg"><div style="font-weight:700">地域を選ぶ</div>
+  <select id="placeSel"></select>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="small" id="dlgGps">GPSにもどす</button><button class="small" id="dlgOk">決める</button></div>
+</dialog>
+
+<script src="japan_map.js"></script>
+<script>
+{
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k, d){ try { const v = localStorage.getItem("jm_" + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+                set(k, v){ try { localStorage.setItem("jm_" + k, JSON.stringify(v)); } catch(e){} } };
+const API = "https://api.p2pquake.net/v2";
+const SCALE = {10:"1",20:"2",30:"3",40:"4",45:"5弱",46:"5弱以上",50:"5強",55:"6弱",60:"6強",70:"7"};
+const GRADE = {MajorWarning:"大津波警報", Warning:"津波警報", Watch:"津波注意報", Unknown:"津波（くわしくは不明）"};
+const DOM_TSUNAMI = { None:"この地震による津波の心配はありません", Unknown:"津波については調べています", Checking:"津波があるか調べています",
+  NonEffective:"少し海面が動くかもしれませんが、心配はありません", Watch:"津波注意報が出ています", Warning:"津波警報が出ています" };
+function scaleStyle(v){
+  if (v >= 70) return {bg:"#c800ff", fg:"#fff"};
+  if (v >= 55) return {bg:"#e60012", fg:"#fff"};
+  if (v >= 45) return {bg:"#ff8c00", fg:"#1a1a1a"};
+  if (v >= 40) return {bg:"#ffe100", fg:"#1a1a1a"};
+  if (v >= 30) return {bg:"#5cc8f5", fg:"#0b1a2b"};
+  if (v >= 20) return {bg:"#3d8bd9", fg:"#fff"};
+  if (v >= 10) return {bg:"#a3b3ca", fg:"#0b1a2b"};
+  return {bg:"#3a4560", fg:"#cfd8ee"};
+}
+const scaleCss = v => { const s = scaleStyle(v); return `background:${s.bg};color:${s.fg}`; };
+
+/* ===== 時刻 ===== */
+const fmt = new Intl.DateTimeFormat("ja-JP", {timeZone:"Asia/Tokyo", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false});
+function jst(d){ const o = {}; for (const p of fmt.formatToParts(d)) o[p.type] = p.value; return o; }
+function parseJst(s){ if (!s) return null; const m = String(s).match(/(\d{4})[\/-](\d{2})[\/-](\d{2})[ T](\d{2}):(\d{2}):?(\d{2})?/); if (!m) return null;
+  return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], m[4] - 9, +m[5], +(m[6] || 0))); }
+function jstStr(d){ const o = jst(d); return `${o.year}/${o.month}/${o.day} ${o.hour}:${o.minute}:${o.second}`; }
+function niceTime(s){ const d = parseJst(s); if (!d) return "—"; const o = jst(d); return `${+o.month}月${+o.day}日 ${+o.hour}時${o.minute}分`; }
+setInterval(() => { const o = jst(new Date()); $("clock").textContent = `${o.hour}:${o.minute}:${o.second}`; }, 250);
+
+/* ===== 地図データ ===== */
+const PREFS = ["北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
+const REGIONS = (window.JAPAN_REGIONS || []).map(g => {
+  const xs = [], ys = []; g.rings.forEach(r => r.forEach(p => { xs.push(p[0]); ys.push(p[1]); }));
+  g.bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  if (!g.pref) g.pref = PREFS.find(p => g.name.startsWith(p)) || (g.name.includes("地方") ? "北海道" : "");
+  return g;
+});
+const REGION_BY_NAME = new Map(REGIONS.map(g => [g.name, g]));
+const REGION_BY_CODE = new Map(REGIONS.map(g => [g.code, g]));
+const CITY_KEYS = {};
+for (const [pref, m] of Object.entries(window.CITY_REGION || {})) CITY_KEYS[pref] = Object.keys(m).sort((a, b) => b.length - a.length);
+function regionOfPoint(p){
+  if (p.isArea) return REGION_BY_NAME.get(p.addr);
+  const keys = CITY_KEYS[p.pref]; if (!keys) return null;
+  const k = keys.find(k => p.addr.startsWith(k)); return k ? REGION_BY_CODE.get(window.CITY_REGION[p.pref][k]) : null;
+}
+function pip(x, y, ring){ let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+  const [xi, yi] = ring[i], [xj, yj] = ring[j];
+  if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+function regionAt(lon, lat){
+  for (const g of REGIONS){ const b = g.bbox; if (lon < b[0] || lon > b[2] || lat < b[1] || lat > b[3]) continue;
+    if (g.rings.some(r => pip(lon, lat, r))) return g; }
+  let best = null, bd = 1e9;
+  for (const g of REGIONS){ const d = (g.label[0] - lon) ** 2 + (g.label[1] - lat) ** 2; if (d < bd){ bd = d; best = g; } }
+  return bd < 0.25 ? best : null;
+}
+function kmBetween(lon1, lat1, lon2, lat2){ const r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); }
+
+/* ===== あなたの場所（GPS） ===== */
+let myRegion = store.get("myRegion", null), myHow = store.get("myHow", "geo");
+function setMyRegion(code, how){
+  myRegion = code; myHow = how; store.set("myRegion", code); store.set("myHow", how);
+  const g = REGION_BY_CODE.get(code);
+  $("placeName").textContent = g ? `${g.name}${how === "geo" ? "（GPS）" : "（自分で選んだ）"}` : "まだ決まっていません";
+  drawMap();
+}
+function askGeo(){
+  if (!navigator.geolocation){ $("placeName").textContent = "GPSが使えません。地域を選んでください"; return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    const g = regionAt(p.coords.longitude, p.coords.latitude);
+    if (g) setMyRegion(g.code, "geo"); else $("placeName").textContent = "日本の地域が見つかりませんでした";
+  }, () => { if (!myRegion) $("placeName").textContent = "GPSが使えません。地域を選んでください"; }, {timeout:20000, maximumAge:5 * 60e3});
+}
+$("btnGeo").onclick = askGeo;
+$("btnPlace").onclick = () => {
+  $("placeSel").innerHTML = REGIONS.map(g => `<option value="${esc(g.code)}">${esc(g.name)}</option>`).join("");
+  if (myRegion) $("placeSel").value = myRegion; $("dlg").showModal();
+};
+$("dlgOk").onclick = () => { setMyRegion($("placeSel").value, "manual"); $("dlg").close(); };
+$("dlgGps").onclick = () => { $("dlg").close(); myHow = "geo"; store.set("myHow", "geo"); askGeo(); };
+
+/* ===== 地図をかく ===== */
+let mapState = {kind:"none"}, proj = null, eewReached = new Set(), eewViewR = 420;
+const COSL = Math.cos(36 * Math.PI / 180);
+function drawMap(){
+  const box = $("mapbox"), W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  const values = new Map(), pending = new Map(); let epi = null;
+  if (mapState.kind === "quake"){
+    const d = mapState.data;
+    for (const p of d.points || []){ const g = regionOfPoint(p); if (g && p.scale > (values.get(g.code) || 0)) values.set(g.code, p.scale); }
+    const h = d.earthquake?.hypocenter; if (h && h.latitude > -200 && h.name) epi = [h.longitude, h.latitude];
+  } else if (mapState.kind === "eew"){
+    for (const a of mapState.data.areas || []){ const g = REGION_BY_NAME.get(a.name); if (!g) continue;
+      const t = eewReached.has(g.code) ? values : pending; if (a.scaleFrom > (t.get(g.code) || 0)) t.set(g.code, a.scaleFrom); }
+    for (const c of values.keys()) pending.delete(c);
+    const h = mapState.data.earthquake?.hypocenter; if (h && h.latitude > -200) epi = [h.longitude, h.latitude];
+  }
+  let bb = null; const add = (x, y) => { if (!bb) bb = [x, y, x, y]; else { bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], y); } };
+  if (mapState.kind === "eew" && epi){ const dy = eewViewR / 111, dx = eewViewR / (111 * COSL); add(epi[0] - dx, epi[1] - dy); add(epi[0] + dx, epi[1] + dy); }
+  else for (const code of values.keys()){ const b = REGION_BY_CODE.get(code).bbox; add(b[0], b[1]); add(b[2], b[3]); }
+  if (epi && mapState.kind !== "eew") add(epi[0], epi[1]);
+  if (!bb) bb = [128.2, 30.6, 146, 45.6];
+  const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, pad = mapState.kind === "eew" ? 1.0 : 1.3;
+  const spanX = Math.max((bb[2] - bb[0]) * COSL, 2.2) * pad, spanY = Math.max(bb[3] - bb[1], 2.0) * pad;
+  const s = Math.min(W / spanX, H / spanY);
+  const X = lon => W / 2 + (lon - cx) * COSL * s, Y = lat => H / 2 - (lat - cy) * s;
+  proj = {X, Y, s};
+  const vx0 = cx - W / 2 / (COSL * s), vx1 = cx + W / 2 / (COSL * s), vy0 = cy - H / 2 / s, vy1 = cy + H / 2 / s;
+  let svg = "";
+  for (const g of REGIONS){
+    const b = g.bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
+    let dstr = ""; for (const r of g.rings) dstr += "M" + r.map(p => X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("L") + "Z";
+    const v = values.get(g.code), pv = pending.get(g.code);
+    svg += `<path d="${dstr}" fill="${v ? scaleStyle(v).bg : "#243049"}" stroke="${v ? "#0b1020" : pv ? scaleStyle(pv).bg : "#4a5878"}" stroke-width="${v ? 1 : pv ? 1.8 : .6}"${pv && !v ? ' stroke-dasharray="4 3"' : ""}/>`;
+  }
+  const me = myRegion && REGION_BY_CODE.get(myRegion);
+  if (me) svg += `<circle cx="${X(me.label[0])}" cy="${Y(me.label[1])}" r="6" fill="#00e5ff" stroke="#fff" stroke-width="2"/>`;
+  if (epi){ const x = X(epi[0]), y = Y(epi[1]);
+    svg += `<path d="M${x - 9} ${y - 9}L${x + 9} ${y + 9}M${x + 9} ${y - 9}L${x - 9} ${y + 9}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M${x - 9} ${y - 9}L${x + 9} ${y + 9}M${x + 9} ${y - 9}L${x - 9} ${y + 9}" stroke="#e60012" stroke-width="4" stroke-linecap="round"/>`; }
+  $("map").setAttribute("viewBox", `0 0 ${W} ${H}`); $("map").innerHTML = svg;
+  const placed = []; let html = "";
+  for (const [code, v] of [...values.entries()].sort((a, b) => b[1] - a[1])){
+    const g = REGION_BY_CODE.get(code), x = X(g.label[0]), y = Y(g.label[1]), w = SCALE[v].length > 1 ? 34 : 22, h = 18;
+    if (x < 0 || x > W || y < 0 || y > H) continue;
+    if (placed.some(p => Math.abs(p[0] - x) < (p[2] + w) / 2 && Math.abs(p[1] - y) < h)) continue;
+    placed.push([x, y, w]); html += `<div class="lbl" style="left:${x}px;top:${y}px;${scaleCss(v)}">${SCALE[v]}</div>`;
+  }
+  $("lbls").innerHTML = html;
+  $("mapTitle").firstChild.textContent = mapState.kind === "eew" ? "緊急地震速報：揺れの広がり（目安）" : mapState.kind === "quake" ? `${niceTime(mapState.data.earthquake?.time)}の地震：各地の震度` : "各地の震度";
+  renderInfo();
+}
+function renderInfo(){
+  if (mapState.kind !== "quake"){ $("info").innerHTML = ""; return; }
+  const eq = mapState.data.earthquake || {}, h = eq.hypocenter || {};
+  $("info").innerHTML = `<div class="big" style="${scaleCss(eq.maxScale)}"><small>最大震度</small>${SCALE[eq.maxScale] || "—"}</div>
+    <div><div class="nm">${esc(h.name || "震源を調べています")}</div>
+    <div class="mt">${esc(niceTime(eq.time))}ごろ　${(h.magnitude ?? -1) >= 0 ? "M" + Number(h.magnitude).toFixed(1) : "M不明"}　${h.depth > 0 ? "深さ" + h.depth + "km" : h.depth === 0 ? "ごく浅い" : ""}</div>
+    <div class="mt">${esc(DOM_TSUNAMI[eq.domesticTsunami] || "")}</div></div>`;
+}
+$("legend").innerHTML = [[70,"7"],[60,"6強・6弱"],[50,"5強・5弱"],[40,"4"],[30,"3"],[20,"2"],[10,"1"]].map(([v, t]) => `<span style="${scaleCss(v)}">${t}</span>`).join("");
+let rsz; addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(drawMap, 150); });
+
+/* ===== 最近の地震 ===== */
+const quakes = new Map(); let selectedKey = null;
+const qKey = d => (d.earthquake?.time || d.time) + "|" + (d.issue?.type === "Foreign" ? (d.earthquake?.hypocenter?.name || "") : "");
+function addQuake(d){ const k = qKey(d), old = quakes.get(k);
+  if (old && (old.issue?.time || "") > (d.issue?.time || "")) return k;
+  if (old && !(d.points || []).length && (old.points || []).length) d.points = old.points;
+  quakes.set(k, d); return k; }
+const sorted = () => [...quakes.entries()].sort((a, b) => (b[1].earthquake?.time || "").localeCompare(a[1].earthquake?.time || ""));
+function renderList(){
+  const list = sorted().slice(0, 15);
+  $("qlist").innerHTML = list.length ? list.map(([k, d]) => { const eq = d.earthquake || {}, h = eq.hypocenter || {};
+    return `<div class="q${k === selectedKey ? " sel" : ""}" data-k="${esc(k)}"><div class="s" style="${scaleCss(eq.maxScale)}">${SCALE[eq.maxScale] || "—"}</div>
+      <div><div class="nm">${esc(h.name || "震源を調べています")}　${(h.magnitude ?? -1) >= 0 ? "M" + Number(h.magnitude).toFixed(1) : ""}</div>
+      <div class="mt">${esc(niceTime(eq.time))}　${h.depth > 0 ? "深さ" + h.depth + "km" : ""}</div></div></div>`; }).join("")
+    : `<div class="q"><div></div><div class="mt">まだ届いていません</div></div>`;
+}
+$("qlist").addEventListener("click", e => { const el = e.target.closest(".q[data-k]"); if (!el) return;
+  selectedKey = el.dataset.k; if (!eewActive){ mapState = {kind:"quake", data:quakes.get(selectedKey)}; drawMap(); updateTsunamiBar(); } renderList(); });
+function showLatest(){ const t = sorted()[0]; if (!t || eewActive) return; selectedKey = t[0]; mapState = {kind:"quake", data:t[1]}; drawMap(); updateTsunamiBar(); renderList(); }
+async function loadQuakes(first){
+  try {
+    const arr = await (await fetch(`${API}/history?codes=551&limit=40`, {cache:"no-store"})).json();
+    arr.reverse().forEach(addQuake); $("srcNote").textContent = "P2P地震情報";
+  } catch(e){ await loadJma(); }
+  const o = jst(new Date()); $("listTime").textContent = `${o.hour}:${o.minute} 確認`;
+  if (first || !selectedKey) showLatest(); else renderList();
+}
+// 予備：気象庁の地震情報（震源・規模・最大震度）
+const JMA_MAXI = {"1":10,"2":20,"3":30,"4":40,"5-":45,"5+":50,"6-":55,"6+":60,"7":70};
+async function loadJma(){
+  try {
+    const arr = await (await fetch("https://www.jma.go.jp/bosai/quake/data/list.json", {cache:"no-store"})).json();
+    for (const q of arr.slice(0, 40)){
+      if (!q.anm || !q.at) continue;
+      const m = String(q.cod || "").match(/([+-][\d.]+)([+-][\d.]+)([+-]\d+)?/);
+      addQuake({issue:{type:"DetailScale", time:q.rdt}, earthquake:{time:jstStr(new Date(q.at)), maxScale:JMA_MAXI[q.maxi] ?? -1,
+        hypocenter:{name:q.anm, magnitude:q.mag === "" ? -1 : +q.mag, depth:m && m[3] ? Math.abs(+m[3]) / 1000 : -1, latitude:m ? +m[1] : -200, longitude:m ? +m[2] : -200}}, points:[]});
+    }
+    $("srcNote").textContent = "気象庁";
+  } catch(e){ $("listTime").textContent = "一覧が取れません"; }
+}
+
+/* ===== 津波 ===== */
+let tsunamiNow = null, tsunamiTest = false;
+function updateTsunamiBar(){
+  const bar = $("tbar"), d = tsunamiNow;
+  if (d && !d.cancelled && (d.areas || []).length){
+    const order = ["MajorWarning","Warning","Watch","Unknown"], top = order.find(g => d.areas.some(a => a.grade === g));
+    bar.className = "tbar " + (top === "MajorWarning" ? "major" : top === "Warning" ? "warn" : "watch");
+    bar.innerHTML = `${tsunamiTest ? "【試し】" : ""}${GRADE[top]}が出ています　海の近くの人はすぐ高い所へ<small>${
+      order.filter(g => d.areas.some(a => a.grade === g)).map(g => `【${GRADE[g]}】` + d.areas.filter(a => a.grade === g).map(a => esc(a.name) + (a.maxHeight?.description ? `（${esc(a.maxHeight.description)}）` : "")).join("・")).join("　")}</small>`;
+    return;
+  }
+  const t = mapState.kind === "quake" ? mapState.data.earthquake?.domesticTsunami : null;
+  bar.className = "tbar " + (t === "Checking" ? "check" : ["Watch","Warning"].includes(t) ? "warn" : "");
+  bar.textContent = DOM_TSUNAMI[t] || "津波の情報はいま出ていません";
+}
+async function loadTsunami(){
+  if (tsunamiTest) return;
+  try { const d = (await (await fetch(`${API}/history?codes=552&limit=1`, {cache:"no-store"})).json())[0];
+    const t = d && parseJst(d.issue?.time || d.time); tsunamiNow = d && t && Date.now() - t < 24 * 3600e3 ? d : null; updateTsunamiBar(); } catch(e){}
+}
+
+/* ===== 音（iPhoneは、一度画面を押してからでないと音が出せない） ===== */
+let ac = null, alarmTimer = null;
+$("btnSound").onclick = () => {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); beep(1480, 0, .08); } catch(e){}
+  $("soundBox").style.display = "none"; store.set("soundOk", true);
+};
+function beep(f, at, len, vol = .15){
+  if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = f;
+  g.gain.setValueAtTime(vol, ac.currentTime + at); g.gain.setValueAtTime(0, ac.currentTime + at + len);
+  o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + at); o.stop(ac.currentTime + at + len + .02);
+}
+function alarmStart(){   // 緊迫アラーム：高い音と低い音を速くくり返す
+  alarmStop(); if (!ac) return; ac.resume();
+  const once = () => { for (let i = 0; i < 8; i++){ beep(1480, i * .22, .11); beep(1040, i * .22 + .11, .11); } };
+  once(); alarmTimer = setInterval(once, 1760);
+}
+function alarmStop(){ clearInterval(alarmTimer); alarmTimer = null; }
+function chime(){ if (!ac) return; ac.resume(); beep(1175, 0, .25, .1); beep(1568, .15, .4, .1); }
+$("btnStop").onclick = alarmStop; $("eStop").onclick = alarmStop;
+function speak(t){ try { const u = new SpeechSynthesisUtterance(t); u.lang = "ja-JP"; speechSynthesis.speak(u); } catch(e){} }
+
+/* ===== 緊急地震速報 ===== */
+let eewActive = false, eewData = null, eewEvent = null, eewIsTest = false, cdTimer = null, waveTimer = null, hideTimer = null, alarmed = new Set(), stoppedAtMe = false;
+const eewMax = d => (d.areas || []).reduce((m, a) => Math.max(m, a.scaleFrom || 0), 0);
+const eewMaxText = d => { const m = eewMax(d); return m ? SCALE[m] + ((d.areas || []).some(a => a.scaleFrom === m && a.scaleTo === 99) ? "以上" : "") : "不明"; };
+const myArea = d => { const g = myRegion && REGION_BY_CODE.get(myRegion); return g ? (d.areas || []).find(a => a.name === g.name) : null; };
+const scaleRange = a => { const f = SCALE[a.scaleFrom] || "不明"; if (a.scaleTo === 99) return f + "以上"; return a.scaleTo === a.scaleFrom || !SCALE[a.scaleTo] ? f : `${f}〜${SCALE[a.scaleTo]}`; };
+function showEEW(d, isTest){
+  const eq = d.earthquake || {}, h = eq.hypocenter || {}, first = d.issue?.eventId !== eewEvent;
+  eewEvent = d.issue?.eventId; eewData = d; eewIsTest = !!isTest; eewActive = true;
+  if (first){ eewReached = new Set(); eewViewR = 420; stoppedAtMe = false; }
+  $("eew").className = "show" + (d.cancelled ? " cancel" : ""); $("eTest").style.display = isTest ? "" : "none";
+  if (d.cancelled){ $("eMsg").textContent = "さきほどの緊急地震速報は取り消されました"; alarmStop(); }
+  else {
+    $("eTitle").textContent = "緊急地震速報（警報）";
+    $("eHypo").textContent = h.name || "調べています";
+    $("eMag").textContent = (h.magnitude ?? -1) >= 0 ? "M" + Number(h.magnitude).toFixed(1) : "不明";
+    $("eMax").textContent = "震度" + eewMaxText(d);
+    const g = myRegion && REGION_BY_CODE.get(myRegion), mine = myArea(d);
+    $("eMeK").textContent = g ? `あなたの場所（${g.name}）` : "あなたの場所"; $("eMeV").textContent = mine ? `予想 震度${scaleRange(mine)}` : "警報の地域に入っていません";
+    mapState = {kind:"eew", data:d}; drawMap(); waveTick(); startCountdown();
+    if (eewMax(d) >= 50 && !alarmed.has(eewEvent)){ alarmed.add(eewEvent); alarmStart(); } else if (first) chime();
+    if (first) speak(`${isTest ? "これは試しです。" : ""}緊急地震速報。${h.name || ""}で地震。予想される最大震度は${eewMaxText(d)}。` + (mine ? `あなたの場所は震度${scaleRange(mine)}の予想です。` : ""));
+    scrollTo({top:0, behavior:"smooth"});
+  }
+  const o = jst(parseJst(d.issue?.time) || new Date());
+  $("eMeta").textContent = `${o.hour}:${o.minute}:${o.second} 気象庁の発表（第${d.issue?.serial || "?"}報）　※「あと何秒」は気象庁が地域ごとに発表した予想時刻から数えています`;
+  clearTimeout(hideTimer); hideTimer = setTimeout(hideEEW, d.cancelled ? 30e3 : 5 * 60e3);
+}
+function hideEEW(){ eewActive = false; eewData = null; clearInterval(cdTimer); clearTimeout(waveTimer); $("waves").innerHTML = ""; $("eew").className = ""; alarmStop();
+  if (eewIsTest && tsunamiTest){ tsunamiTest = false; tsunamiNow = null; loadTsunami(); } showLatest(); }
+$("eClose").onclick = hideEEW;
+function startCountdown(){
+  clearInterval(cdTimer);
+  const tick = () => { const a = eewData && myArea(eewData), t = a && parseJst(a.arrivalTime);
+    $("eCdBox").style.display = t ? "" : "none"; if (!t) return;
+    const left = (t - Date.now()) / 1000;
+    $("eCd").textContent = left > 0 ? `あと ${Math.ceil(left)} 秒` : "到達済み（予想）";
+    if (left <= 0 && !stoppedAtMe){ stoppedAtMe = true; alarmStop(); } };
+  tick(); cdTimer = setInterval(tick, 200);
+}
+function waveTick(){
+  clearTimeout(waveTimer);
+  const d = eewData, h = d?.earthquake?.hypocenter, o = d && (parseJst(d.earthquake?.originTime) || parseJst(d.issue?.time));
+  if (!eewActive || !d || d.cancelled || !proj || !o || !(h?.latitude > -200)){ $("waves").innerHTML = ""; return; }
+  const sec = (Date.now() - o) / 1000, dep = Math.max(0, h.depth || 0), R = v => { const r = v * sec; return r > dep ? Math.sqrt(r * r - dep * dep) : 0; };
+  const rp = R(6.6), rs = R(3.8), k = proj.s / 111, x = proj.X(h.longitude), y = proj.Y(h.latitude);
+  const box = $("mapbox"); $("waves").setAttribute("viewBox", `0 0 ${box.clientWidth} ${box.clientHeight}`);
+  $("waves").innerHTML = (rs > 0 ? `<circle cx="${x}" cy="${y}" r="${rs * k}" fill="rgba(255,40,40,.13)" stroke="#ff3b3b" stroke-width="1.6"/>` : "") +
+    (rp > 0 ? `<circle cx="${x}" cy="${y}" r="${rp * k}" fill="none" stroke="#5fd3ff" stroke-width="1.3"/>` : "");
+  let changed = false;
+  for (const a of d.areas || []){ const r = REGION_BY_NAME.get(a.name); if (!r || eewReached.has(r.code)) continue;
+    const t = parseJst(a.arrivalTime); if (kmBetween(h.longitude, h.latitude, r.label[0], r.label[1]) <= rs || (t && Date.now() >= t)){ eewReached.add(r.code); changed = true; } }
+  const want = Math.min(1600, Math.max(420, rp * 1.2)); if (want > eewViewR * 1.08){ eewViewR = want; changed = true; }
+  if (changed) drawMap();
+  if (sec < 400) waveTimer = setTimeout(waveTick, 50);
+}
+$("btnTest").onclick = () => {
+  const g = (myRegion && REGION_BY_CODE.get(myRegion)) || REGION_BY_NAME.get("東京都２３区");
+  const lon = (g ? g.label[0] : 139.7) + .5, lat = (g ? g.label[1] : 35.7) + .3, now = Date.now(), s = jstStr(new Date(now));
+  const near = REGIONS.map(r => [r, kmBetween(lon, lat, r.label[0], r.label[1])]).sort((a, b) => a[1] - b[1]).slice(0, 16);
+  const sc = km => km < 45 ? 55 : km < 75 ? 50 : km < 105 ? 45 : 40;
+  showEEW({code:556, cancelled:false, issue:{eventId:"TEST" + now, serial:"1", time:s}, earthquake:{originTime:s, hypocenter:{name:"（試しの震源）", latitude:lat, longitude:lon, depth:20, magnitude:6.8}},
+    areas:near.map(([r, km]) => ({name:r.name, scaleFrom:sc(km), scaleTo:km < 45 ? 99 : sc(km), arrivalTime:jstStr(new Date(now + Math.hypot(km, 20) / 3.8 * 1000 + 999))}))}, true);
+};
+
+/* ===== すぐ届く知らせ（P2P地震情報の常時接続） ===== */
+let ws = null, wsWait = 2000; const seen = new Set();
+function connectWS(){
+  try { ws = new WebSocket("wss://api.p2pquake.net/v2/ws"); } catch(e){ return setTimeout(connectWS, wsWait); }
+  ws.onopen = () => { wsWait = 2000; };
+  ws.onmessage = ev => { let d; try { d = JSON.parse(ev.data); } catch(e){ return; }
+    const id = d.id || d._id; if (id){ if (seen.has(id)) return; seen.add(id); }
+    if (d.code === 551){ const k = addQuake(d); if (!eewActive){ selectedKey = k; mapState = {kind:"quake", data:quakes.get(k)}; drawMap(); updateTsunamiBar(); } renderList();
+      if ((d.earthquake?.maxScale ?? 0) >= 40) chime(); }
+    else if (d.code === 552){ tsunamiNow = d; tsunamiTest = false; updateTsunamiBar(); if (!d.cancelled) chime(); }
+    else if (d.code === 556 && !d.test) showEEW(d, false); };
+  ws.onclose = () => { setTimeout(connectWS, wsWait); wsWait = Math.min(wsWait * 2, 60000); };
+  ws.onerror = () => { try { ws.close(); } catch(e){} };
+}
+// iPhoneはページを裏にすると止まるので、前に戻ったら取り直す
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ loadQuakes(); loadTsunami(); askGeoIfAuto();
+  if (!ws || ws.readyState > 1) connectWS(); } });
+
+/* ===== 画面をつけたままにする ===== */
+let wake = null;
+$("btnWake").onclick = async () => {
+  try { if (wake){ await wake.release(); wake = null; $("btnWake").textContent = "画面をつけたままにする"; }
+        else { wake = await navigator.wakeLock.request("screen"); $("btnWake").textContent = "画面をつけたまま：オン"; } }
+  catch(e){ $("btnWake").textContent = "この機種では使えません"; }
+};
+
+/* ===== はじめる ===== */
+function askGeoIfAuto(){ if (myHow === "geo") askGeo(); }
+if (store.get("soundOk", false)) $("soundBox").querySelector("button").textContent = "音をオンにする（開くたびに必要です）";
+if (myRegion) setMyRegion(myRegion, myHow); else drawMap();
+askGeoIfAuto(); setInterval(askGeoIfAuto, 10 * 60e3);
+loadQuakes(true); setInterval(loadQuakes, 60e3);
+loadTsunami(); setInterval(loadTsunami, 5 * 60e3);
+fetch(`${API}/history?codes=556&limit=1`, {cache:"no-store"}).then(r => r.json()).then(a => { const d = a[0]; if (!d || d.test) return;
+  const t = parseJst(d.issue?.time); if (t && Date.now() - t < 3 * 60e3) showEEW(d, false); }).catch(() => {});
+connectWS();
+}
+</script>
+</body>
+</html>
