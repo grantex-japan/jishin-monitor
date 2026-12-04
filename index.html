@@ -393,7 +393,14 @@ function alarmStart(){   // 緊迫アラーム：高い音と低い音を速く�
   once(); alarmTimer = setInterval(once, 1760);
 }
 function alarmStop(){ clearInterval(alarmTimer); alarmTimer = null; }
-function chime(){ if (!ac) return; ac.resume(); beep(1175, 0, .25, .1); beep(1568, .15, .4, .1); }
+// 検知・津波の知らせ：Mac版と同じ、やわらかい鐘の「ティロン」（四角い電子音にしない）
+function bell(f, at, len, vol){
+  const t0 = ac.currentTime + at, g = ac.createGain(); g.connect(ac.destination);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .005); g.gain.exponentialRampToValueAtTime(.0005, t0 + len);
+  for (const [m, v] of [[1, 1], [2.76, .3], [5.4, .1]]){ const o = ac.createOscillator(), og = ac.createGain();
+    o.type = "sine"; o.frequency.value = f * m; og.gain.value = v; o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + len + .05); }
+}
+function chime(){ if (!ac) return; ac.resume(); bell(1175, 0, 1.2, .25); bell(1568, .16, 1.6, .25); }
 $("btnStop").onclick = alarmStop; $("eStop").onclick = alarmStop;
 function speak(t){ try { const u = new SpeechSynthesisUtterance(t); u.lang = "ja-JP"; speechSynthesis.speak(u); } catch(e){} }
 
