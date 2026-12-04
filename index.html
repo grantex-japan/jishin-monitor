@@ -19,8 +19,8 @@
 :root{--bg:#070c18;--panel:#0f1729;--line:#22304d;--text:#e8eefc;--sub:#8fa0c2}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font:15px/1.5 "BIZ UDPGothic","Hiragino Kaku Gothic ProN",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0b1328;border-bottom:1px solid var(--line)}
+body{font:15px/1.5 "BIZ UDPGothic","Hiragino Kaku Gothic ProN",sans-serif;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:#0b1328;border-bottom:1px solid var(--line)}
 header img{height:22px;max-width:110px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px}
 header h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
 .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#5dff8a;white-space:nowrap}
