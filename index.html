@@ -64,6 +64,7 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 footer{padding:12px;color:var(--sub);font-size:11px;line-height:1.6}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(92vw,420px)}
 dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
+#eCd{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -392,9 +393,9 @@ function startCountdown(){
   const tick = () => { const a = eewData && myArea(eewData), t = a && parseJst(a.arrivalTime);
     $("eCdBox").style.display = t ? "" : "none"; if (!t) return;
     const left = (t - Date.now()) / 1000;
-    $("eCd").textContent = left > 0 ? `あと ${Math.ceil(left)} 秒` : "到達済み（予想）";
+    $("eCd").textContent = left > 0 ? `あと ${left.toFixed(2)} 秒` : "到達済み（予想）";
     if (left <= 0 && !stoppedAtMe){ stoppedAtMe = true; alarmStop(); } };
-  tick(); cdTimer = setInterval(tick, 200);
+  tick(); cdTimer = setInterval(tick, 20);
 }
 function waveTick(){
   clearTimeout(waveTimer);
