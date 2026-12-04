@@ -54,6 +54,7 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .qcard .qmax .qbig{color:inherit}
 .qcard .qarr{background:#1a2a4d}
 .qcard .qarr b{font-size:36px;color:#ffe600}
+.qcard .qarr b small{display:block;font-size:13px;text-align:right;color:#fff}
 .qcard .qarr .qk span:last-child{font-size:11px}
 #eew .qcard{margin-top:8px}
 #eew .row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
@@ -418,12 +419,17 @@ function showEEW(d, isTest){
     $("eMax").textContent = eewMaxText(d);
     { const st = scaleStyle(eewMax(d)); $("eMaxRow").style.background = st.bg; $("eMaxRow").style.color = st.fg; }
     { const a = myArea(d), t = a && parseJst(a.arrivalTime), g = myRegion && REGION_BY_CODE.get(myRegion);
-      $("eArrRow").style.display = t ? "" : "none";
-      if (t){ const o3 = jst(t); $("eArr").textContent = `${o3.hour}:${o3.minute}:${o3.second}`; $("eArrWhere").textContent = g ? `（${g.name}）` : ""; } }
+      $("eArrRow").style.display = (t || a?.kindCode === "11") ? "" : "none";
+      $("eArrWhere").textContent = g ? `（${g.name}）` : "";
+      if (t){ const o3 = jst(t); $("eArr").innerHTML = `${o3.hour}:${o3.minute}:${o3.second}` + (t.getTime() <= Date.now() ? '<small>到達済み</small>' : ""); }
+      else if (a?.kindCode === "11") $("eArr").textContent = "到達済み"; }
     const g = myRegion && REGION_BY_CODE.get(myRegion), mine = myArea(d);
     $("eMeK").textContent = g ? `あなたの場所（${g.name}）` : "あなたの場所"; $("eMeV").textContent = mine ? `予想 震度${scaleRange(mine)}` : "警報の地域に入っていません";
     mapState = {kind:"eew", data:d}; drawMap(); waveTick(); startCountdown();
-    if (eewMax(d) >= 50 && !alarmed.has(eewEvent)){ alarmed.add(eewEvent); alarmStart(); } else if (first) chime();
+    if (eewMax(d) >= 50 && !alarmed.has(eewEvent)){ alarmed.add(eewEvent); alarmStart();
+      // 揺れがもう届いているときは、20秒だけ鳴らして知らせる
+      if (arrivedAlready(myArea(d))){ stoppedAtMe = true; setTimeout(() => { if (eewEvent === d.issue?.eventId) alarmStop(); }, 20e3); } }
+    else if (first) chime();
     if (first) speak(`${isTest ? "これは試しです。" : ""}緊急地震速報。${h.name || ""}で地震。予想される最大震度は${eewMaxText(d)}。` + (mine ? `あなたの場所は震度${scaleRange(mine)}の予想です。` : ""));
     scrollTo({top:0, behavior:"smooth"});
   }
@@ -434,13 +440,23 @@ function showEEW(d, isTest){
 function hideEEW(){ eewActive = false; eewData = null; clearInterval(cdTimer); clearTimeout(waveTimer); $("waves").innerHTML = ""; $("eew").className = ""; alarmStop();
   if (eewIsTest && tsunamiTest){ tsunamiTest = false; tsunamiNow = null; loadTsunami(); } showLatest(); }
 $("eClose").onclick = hideEEW;
+// 大きな揺れがもう自分の場所に届いているか（予想時刻を過ぎた、または気象庁が「既に到達」と発表）
+function arrivedAlready(a){ if (!a) return false; if (a.kindCode === "11") return true; const t = parseJst(a.arrivalTime); return !!t && t.getTime() <= Date.now(); }
+function stopAtMe(){ if (stoppedAtMe) return; stoppedAtMe = true; alarmStop(); }
 function startCountdown(){
   clearInterval(cdTimer);
   const tick = () => { const a = eewData && myArea(eewData), t = a && parseJst(a.arrivalTime);
-    $("eCdBox").style.display = t ? "" : "none"; if (!t) return;
-    const left = (t - Date.now()) / 1000;
+    $("eCdBox").style.display = (a && !eewData.cancelled) ? "" : "none"; if (!a) return;
+    const lbl = $("eCdBox").querySelector(".k");
+    if (!t){
+      if (a.kindCode === "11"){ lbl.textContent = "大きな揺れ"; $("eCd").textContent = "到達済み（予想）"; stopAtMe(); }
+      else { lbl.textContent = "大きな揺れが来るまで"; $("eCd").textContent = "時刻の発表なし"; }
+      return; }
+    const left = (t.getTime() - Date.now()) / 1000;
+    lbl.textContent = left > 0 ? "大きな揺れが来るまで" : "大きな揺れ";
+    if (left <= 0) stopAtMe();
     $("eCd").textContent = left > 0 ? `あと ${left.toFixed(2)} 秒` : "到達済み（予想）";
-    if (left <= 0 && !stoppedAtMe){ stoppedAtMe = true; alarmStop(); } };
+  };
   tick(); cdTimer = setInterval(tick, 20);
 }
 function waveTick(){
