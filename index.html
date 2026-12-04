@@ -84,7 +84,7 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .tline{animation:tblink 1s infinite}@keyframes tblink{50%{opacity:.15}}
 .ticker{position:fixed;left:0;right:0;bottom:0;z-index:6;height:calc(30px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);overflow:hidden;white-space:nowrap;background:#0b1328;border-top:1px solid var(--line);font-size:14px;line-height:30px}
 .ticker .run{display:inline-block;padding-left:100%;animation:tick 120s linear infinite}
-.ticker .wc b{color:#fff}.ticker .wi{height:24px;vertical-align:middle;margin:0 4px}.ticker .sep{color:#3d5079;margin:0 16px}
+.ticker .wc b{color:#fff}.ticker .wi{display:inline-flex;align-items:center;vertical-align:middle;margin:0 6px}.ticker .wi i{display:inline-block}.ticker .wi svg{display:block}.ticker .wb svg{width:24px;height:24px}.ticker .ws svg{width:18px;height:18px;margin-left:-2px}.ticker .wa{color:#8fa0c2;font-size:12px;margin:0 2px}.ticker .sep{color:#3d5079;margin:0 16px}
 @keyframes tick{to{transform:translateX(-100%)}}
 footer{padding:12px 12px 48px;color:var(--sub);font-size:11px;line-height:1.6}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(92vw,420px)}
