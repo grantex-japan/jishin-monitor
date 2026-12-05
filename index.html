@@ -175,7 +175,8 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
 <footer>
   出どころ：地震・津波・緊急地震速報・天気＝気象庁／宇宙と空＝アメリカ海洋大気庁（NOAA）宇宙天気予報センター（地磁気の下がり具合は京都大学の値）（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
   このページは自分で地震を予測しません。気象庁の発表をそのまま出しています。<br>
-  ページを開いている間だけ動きます。閉じているときの知らせは、iPhoneの「緊急速報」や防災アプリを使ってください。
+  <span style="opacity:.6">（この画面の版：12月5日 20時40分）</span><br>
+  「地震の通知」をオンにしておくと、この画面を閉じていても、緊急地震速報（警報）の通知が届きます。
 </footer>
 
 <div class="ticker" id="ticker" style="display:none"><div class="run"></div></div>
@@ -441,7 +442,6 @@ document.addEventListener("click", unlockSound);
 function playSnd(k){ const a = SND[k]; if (!a) return; setPlayback(); keepAlive(); a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
 $("btnSound").onclick = () => {
   unlockSound(); try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch(e){}
-  setTimeout(() => playSnd("detect"), 150);   // 鳴れば、音が使えるようになった合図
   $("soundBox").style.display = "none"; store.set("soundOk", true);
 };
 function alarmStart(){ alarmOn = true; playSnd("alarm"); }   // 緊迫アラーム（止めるまで、くり返し鳴る）
@@ -601,21 +601,29 @@ async function postPush(path, sub){
 let pushSub = null;
 function pushOnView(){ $("pushBox").style.display = "none"; $("btnPushTest").style.display = ""; }
 async function setupPush(){
-  if (!("serviceWorker" in navigator)) return;
-  const reg = await navigator.serviceWorker.register("sw.js");
-  if (!PUSH_SERVER || !isHomeApp || !("PushManager" in window)) return;
-  pushSub = await reg.pushManager.getSubscription();
-  if (pushSub && Notification.permission === "granted"){
-    pushOnView();
-    postPush("/subscribe", pushSub).catch(() => {});   // 開くたびに登録し直す（場所が変わったときのため）
-  } else $("pushBox").style.display = "";
+  if (!PUSH_SERVER || !isHomeApp) return;   // ホーム画面から開いたときだけ
+  const box = $("pushBox");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification){
+    box.style.display = ""; $("btnPush").style.display = "none";
+    $("pushMsg").textContent = "このiPhoneでは通知が使えません。「設定」→「一般」→「ソフトウェアアップデート」で、新しいiOSにしてください。";
+    return;
+  }
+  if (!(Notification.permission === "granted" && store.get("pushOn", false))) box.style.display = "";   // まずボタンを出す
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    pushSub = await reg.pushManager.getSubscription();
+    if (pushSub && Notification.permission === "granted"){
+      pushOnView();
+      postPush("/subscribe", pushSub).catch(() => {});   // 開くたびに登録し直す（場所が変わったときのため）
+    } else box.style.display = "";
+  } catch(e){ box.style.display = ""; }
 }
 $("btnPush").onclick = async () => {
   try {
     $("pushMsg").textContent = "登録しています…";
     const perm = await Notification.requestPermission();
     if (perm !== "granted"){ $("pushMsg").textContent = "通知が許可されませんでした。iPhoneの「設定」→「通知」→「地震モニター」でオンにしてから、もう一度押してください。"; return; }
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await navigator.serviceWorker.register("sw.js");
     pushSub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(PUSH_KEY)});
     await postPush("/subscribe", pushSub);
     store.set("pushOn", true);
