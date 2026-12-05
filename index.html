@@ -19,11 +19,11 @@
 :root{--bg:#070c18;--panel:#0f1729;--line:#22304d;--text:#e8eefc;--sub:#8fa0c2}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font:15px/1.5 "BIZ UDPGothic","Hiragino Kaku Gothic ProN",sans-serif;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+body{font:15px/1.5 "BIZ UDPGothic","Hiragino Kaku Gothic ProN",sans-serif;padding:0 env(safe-area-inset-right) calc(36px + env(safe-area-inset-bottom)) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
 header{position:relative;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 12px 10px;background:#0b1328;border-bottom:1px solid var(--line)}
 /* ホーム画面から開いたとき：時刻や電池の帯の下まで、見出しを下げる */
-@media (display-mode: standalone){ header{padding-top:calc(max(env(safe-area-inset-top), 50px) + 10px)} }
-html.homeapp header{padding-top:calc(max(env(safe-area-inset-top), 50px) + 10px)}
+@media (display-mode: standalone){ header{padding-top:calc(max(env(safe-area-inset-top), 50px) + 30px)} }
+html.homeapp header{padding-top:calc(max(env(safe-area-inset-top), 50px) + 30px)}
 header img{height:22px;max-width:110px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px}
 header h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
 .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#5dff8a;white-space:nowrap}
@@ -124,9 +124,8 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
   <button id="btnSound">音をオンにする</button></div>
-<div class="sound" id="pushBox" style="display:none"><span id="pushMsg">緊急地震速報が出たら、画面を閉じていても通知が届くようにできます（Macの地震モニターが送ります）</span>
-  <button id="btnPush">地震の通知をオンにする</button>
-  <button id="btnPushCopy" style="display:none">もう一度コピーする</button></div>
+<div class="sound" id="pushBox" style="display:none"><span id="pushMsg">緊急地震速報（警報）が出たら、画面を閉じていても、このiPhoneに通知が届くようにできます</span>
+  <button id="btnPush">地震の通知をオンにする</button></div>
 
 <div class="tbar" id="tbar">読み込み中…</div>
 
@@ -159,6 +158,7 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
   <button id="btnWake">画面をつけたままにする</button>
   <button id="btnTest">警報の試し</button>
   <button id="btnTestT">津波の試し</button>
+  <button id="btnPushTest" style="display:none">通知の試し</button>
   <button id="btnStop">音を止める</button>
 </div>
 
@@ -253,7 +253,7 @@ function kmBetween(lon1, lat1, lon2, lat2){ const r = Math.PI / 180, a = Math.si
 /* ===== あなたの場所（GPS） ===== */
 let myRegion = store.get("myRegion", null), myHow = store.get("myHow", "geo");
 function setMyRegion(code, how){
-  myRegion = code; myHow = how; store.set("myRegion", code); store.set("myHow", how);
+  myRegion = code; myHow = how; store.set("myRegion", code); store.set("myHow", how); if (window.pushRegionChanged) window.pushRegionChanged();
   const g = REGION_BY_CODE.get(code);
   $("placeName").textContent = g ? `${g.name}${how === "geo" ? "（GPS）" : "（自分で選んだ）"}` : "まだ決まっていません";
   drawMap();
@@ -584,45 +584,49 @@ fetch(`${API}/history?codes=556&limit=1`, {cache:"no-store"}).then(r => r.json()
 connectWS();
 startWeatherTicker($("ticker"));
 
-/* ===== 地震の通知（Macの地震モニターが、緊急地震速報をiPhoneに送る） =====
-   ホーム画面から開いたときだけ使える（iPhoneの決まり）。
-   「オンにする」を押す → 通知を許可 → このiPhoneの「宛先」をコピー → Macのメニューで貼りつける。 */
+/* ===== 地震の通知 =====
+   通知サーバー（ネット上で24時間動く）に、このiPhoneの宛先を登録する。登録はボタンひとつ。
+   ホーム画面から開いたときだけ使える（iPhoneの決まり）。 */
+const PUSH_SERVER = "";   // 通知サーバーの場所（できたら入れる）
 const PUSH_KEY = "BGLPMW3tbHQtxm3LIV_scjui4SgW3ezZruDZVuef_CUXC-H2toaY1Pm8KFxAzPt0nmb5NSi55VvK4j8UzxbPz00";
 const b64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 const isHomeApp = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-let pushCode = "";
-async function copyPush(){
-  try { await navigator.clipboard.writeText(pushCode);
-        $("pushMsg").innerHTML = "<b>コピーしました。</b>Macの地震モニターの上のメニュー「通知」→「iPhoneの通知をつなぐ」を押してください。"; }
-  catch(e){ $("pushMsg").textContent = "コピーできませんでした。もう一度押してください。"; }
-  $("btnPushCopy").style.display = "";
+const myRegionName = () => { const g = myRegion && REGION_BY_CODE.get(myRegion); return g ? g.name : ""; };
+async function postPush(path, sub){
+  const r = await fetch(PUSH_SERVER + path, {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({subscription: sub.toJSON(), region: myRegionName()})});
+  if (!r.ok) throw new Error("サーバーの返事 " + r.status);
+  return r.json();
 }
+let pushSub = null;
+function pushOnView(){ $("pushBox").style.display = "none"; $("btnPushTest").style.display = ""; }
 async function setupPush(){
   if (!("serviceWorker" in navigator)) return;
   const reg = await navigator.serviceWorker.register("sw.js");
-  if (!isHomeApp || !("PushManager" in window)){ return; }
-  $("pushBox").style.display = "";
-  const sub = await reg.pushManager.getSubscription();
-  if (sub && Notification.permission === "granted"){
-    pushCode = "JISHIN-PUSH:" + JSON.stringify(sub);
-    $("pushMsg").textContent = "地震の通知はオンです。";
-    $("btnPush").style.display = "none"; $("btnPushCopy").style.display = "";
-    $("btnPushCopy").textContent = "Macにつなぎ直す（宛先をコピー）";
-  }
+  if (!PUSH_SERVER || !isHomeApp || !("PushManager" in window)) return;
+  pushSub = await reg.pushManager.getSubscription();
+  if (pushSub && Notification.permission === "granted"){
+    pushOnView();
+    postPush("/subscribe", pushSub).catch(() => {});   // 開くたびに登録し直す（場所が変わったときのため）
+  } else $("pushBox").style.display = "";
 }
 $("btnPush").onclick = async () => {
   try {
+    $("pushMsg").textContent = "登録しています…";
     const perm = await Notification.requestPermission();
     if (perm !== "granted"){ $("pushMsg").textContent = "通知が許可されませんでした。iPhoneの「設定」→「通知」→「地震モニター」でオンにしてから、もう一度押してください。"; return; }
     const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(PUSH_KEY)});
-    pushCode = "JISHIN-PUSH:" + JSON.stringify(sub);
-    $("btnPush").style.display = "none";
-    await copyPush();
+    pushSub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(PUSH_KEY)});
+    await postPush("/subscribe", pushSub);
+    store.set("pushOn", true);
+    pushOnView();
+    await postPush("/test", pushSub);   // 登録できた合図に、試しの通知を1回送る
   } catch(e){ $("pushMsg").textContent = "うまくいきませんでした（" + e.message + "）。もう一度押してください。"; }
 };
-$("btnPushCopy").onclick = copyPush;
+$("btnPushTest").onclick = async () => {
+  try { if (pushSub) await postPush("/test", pushSub); } catch(e){ alert("通知を送れませんでした（" + e.message + "）"); }
+};
+window.pushRegionChanged = () => { if (pushSub && PUSH_SERVER) postPush("/subscribe", pushSub).catch(() => {}); };
 setupPush().catch(() => {});
 }
 </script>
