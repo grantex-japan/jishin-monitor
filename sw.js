@@ -17,3 +17,9 @@ self.addEventListener("notificationclick", e => {
     return self.clients.openWindow("./?from=push");
   })());
 });
+// 開くたびに、いちばん新しい画面を取りにいく（古い画面が残らないように）
+self.addEventListener("fetch", e => {
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin || e.request.method !== "GET") return;
+  e.respondWith(fetch(e.request, {cache:"no-store"}).catch(() => fetch(e.request)));
+});
