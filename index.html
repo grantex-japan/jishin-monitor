@@ -376,31 +376,37 @@ async function loadTsunami(){
     const t = d && parseJst(d.issue?.time || d.time); tsunamiNow = d && t && Date.now() - t < 24 * 3600e3 ? d : null; updateTsunamiBar(); } catch(e){}
 }
 
-/* ===== 音（iPhoneは、一度画面を押してからでないと音が出せない） ===== */
-let ac = null, alarmTimer = null;
+/* ===== 音 =====
+   iPhoneの決まり：① 一度どこかを押すまで音が出せない ② ページの中で作る電子音は、マナーモードで消える。
+   なので、Mac版と同じ音のファイル（緊迫アラーム・ティロン）を、音楽と同じ「再生」の種類で鳴らす（マナーモードでも鳴る）。 */
+const SND = {alarm:new Audio("sounds/alarm_8.wav"), detect:new Audio("sounds/detect.wav"), chime:new Audio("sounds/chime.wav")};
+SND.alarm.loop = true;
+for (const a of Object.values(SND)){ a.preload = "auto"; a.setAttribute("playsinline", ""); }
+let soundReady = false, alarmOn = false;
+function setPlayback(){ try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch(e){} }
+// 画面のどこかを押したときに、音を使えるようにしておく（一度で足りないこともあるので、押すたびに）
+function unlockSound(){
+  setPlayback();
+  for (const [k, a] of Object.entries(SND)){
+    if (k === "alarm" && alarmOn) continue;
+    if (!a.paused) continue;
+    a.muted = true;
+    const p = a.play();
+    if (p && p.then) p.then(() => { if (!(k === "alarm" && alarmOn)){ a.pause(); a.currentTime = 0; } a.muted = false; soundReady = true; })
+                      .catch(() => { a.muted = false; });
+  }
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch(e){}
+}
+document.addEventListener("touchend", unlockSound, {passive:true});
+document.addEventListener("click", unlockSound);
+function playSnd(k){ const a = SND[k]; if (!a) return; setPlayback(); a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
 $("btnSound").onclick = () => {
-  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); beep(1480, 0, .08); } catch(e){}
+  unlockSound(); setTimeout(() => playSnd("detect"), 150);   // 鳴れば、音が使えるようになった合図
   $("soundBox").style.display = "none"; store.set("soundOk", true);
 };
-function beep(f, at, len, vol = .15){
-  if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = f;
-  g.gain.setValueAtTime(vol, ac.currentTime + at); g.gain.setValueAtTime(0, ac.currentTime + at + len);
-  o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + at); o.stop(ac.currentTime + at + len + .02);
-}
-function alarmStart(){   // 緊迫アラーム：高い音と低い音を速くくり返す
-  alarmStop(); if (!ac) return; ac.resume();
-  const once = () => { for (let i = 0; i < 8; i++){ beep(1480, i * .22, .11); beep(1040, i * .22 + .11, .11); } };
-  once(); alarmTimer = setInterval(once, 1760);
-}
-function alarmStop(){ clearInterval(alarmTimer); alarmTimer = null; }
-// 検知・津波の知らせ：Mac版と同じ、やわらかい鐘の「ティロン」（四角い電子音にしない）
-function bell(f, at, len, vol){
-  const t0 = ac.currentTime + at, g = ac.createGain(); g.connect(ac.destination);
-  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .005); g.gain.exponentialRampToValueAtTime(.0005, t0 + len);
-  for (const [m, v] of [[1, 1], [2.76, .3], [5.4, .1]]){ const o = ac.createOscillator(), og = ac.createGain();
-    o.type = "sine"; o.frequency.value = f * m; og.gain.value = v; o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + len + .05); }
-}
-function chime(){ if (!ac) return; ac.resume(); bell(1175, 0, 1.2, .25); bell(1568, .16, 1.6, .25); }
+function alarmStart(){ alarmOn = true; playSnd("alarm"); }   // 緊迫アラーム（止めるまで、くり返し鳴る）
+function alarmStop(){ alarmOn = false; SND.alarm.pause(); SND.alarm.currentTime = 0; }
+function chime(){ playSnd("detect"); }
 $("btnStop").onclick = alarmStop; $("eStop").onclick = alarmStop;
 function speak(t){ try { const u = new SpeechSynthesisUtterance(t); u.lang = "ja-JP"; speechSynthesis.speak(u); } catch(e){} }
 
@@ -496,7 +502,7 @@ $("btnTestT").onclick = () => {
   tsunamiTest = true; tsunamiNow = {code:552, cancelled:false, issue:{time:jstStr(new Date())}, areas:[
     {grade:"Warning", name:"相模湾・三浦半島", maxHeight:{description:"３ｍ"}}, {grade:"Warning", name:"千葉県九十九里・外房", maxHeight:{description:"３ｍ"}},
     {grade:"Watch", name:"静岡県", maxHeight:{description:"１ｍ"}}, {grade:"Watch", name:"千葉県内房", maxHeight:{description:"１ｍ"}}]};
-  updateTsunamiBar(); chime(); scrollTo({top:0, behavior:"smooth"});
+  updateTsunamiBar(); playSnd("chime"); scrollTo({top:0, behavior:"smooth"});
   clearTimeout(testTsuEnd); testTsuEnd = setTimeout(() => { tsunamiTest = false; tsunamiNow = null; updateTsunamiBar(); loadTsunami(); }, 60e3);
 };
 
@@ -509,7 +515,7 @@ function connectWS(){
     const id = d.id || d._id; if (id){ if (seen.has(id)) return; seen.add(id); }
     if (d.code === 551){ const k = addQuake(d); if (!eewActive){ selectedKey = k; mapState = {kind:"quake", data:quakes.get(k)}; drawMap(); updateTsunamiBar(); } renderList();
       if ((d.earthquake?.maxScale ?? 0) >= 40) chime(); }
-    else if (d.code === 552){ tsunamiNow = d; tsunamiTest = false; updateTsunamiBar(); if (!d.cancelled) chime(); }
+    else if (d.code === 552){ tsunamiNow = d; tsunamiTest = false; updateTsunamiBar(); if (!d.cancelled) playSnd("chime"); }
     else if (d.code === 556 && !d.test) showEEW(d, false); };
   ws.onclose = () => { setTimeout(connectWS, wsWait); wsWait = Math.min(wsWait * 2, 60000); };
   ws.onerror = () => { try { ws.close(); } catch(e){} };
