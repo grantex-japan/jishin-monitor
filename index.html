@@ -113,7 +113,8 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
 </style>
 </head>
 <body>
-<script>if (navigator.standalone) document.documentElement.classList.add("homeapp");</script>
+<script>if (navigator.standalone) document.documentElement.classList.add("homeapp");
+window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.message || "") + " @" + (e.lineno || "")));</script>
 <header>
   <img src="hyperai-logo.svg" alt="HYPER AI CREATION">
   <h1>地震モニター</h1>
@@ -175,7 +176,7 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
 <footer>
   出どころ：地震・津波・緊急地震速報・天気＝気象庁／宇宙と空＝アメリカ海洋大気庁（NOAA）宇宙天気予報センター（地磁気の下がり具合は京都大学の値）（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
   このページは自分で地震を予測しません。気象庁の発表をそのまま出しています。<br>
-  <span style="opacity:.6">（この画面の版：12月5日 20時40分）</span><br>
+  <span style="opacity:.6">（この画面の版：4）</span><br>
   「地震の通知」をオンにしておくと、この画面を閉じていても、緊急地震速報（警報）の通知が届きます。
 </footer>
 
@@ -635,7 +636,11 @@ $("btnPushTest").onclick = async () => {
   try { if (pushSub) await postPush("/test", pushSub); } catch(e){ alert("通知を送れませんでした（" + e.message + "）"); }
 };
 window.pushRegionChanged = () => { if (pushSub && PUSH_SERVER) postPush("/subscribe", pushSub).catch(() => {}); };
-setupPush().catch(() => {});
+setupPush().catch(e => window.__errs.push("setupPush " + e.message)).finally(() => {
+  if (!PUSH_SERVER) return;
+  const t = `版4 home=${isHomeApp} standalone=${navigator.standalone} dm=${matchMedia("(display-mode: standalone)").matches} sw=${"serviceWorker" in navigator} pm=${"PushManager" in window} nt=${!!window.Notification} perm=${window.Notification ? Notification.permission : "-"} box=${$("pushBox").style.display || "show"} ua=${(navigator.userAgent.match(/OS [\d_]+/) || [""])[0]} err=${window.__errs.join(" / ")}`;
+  fetch(PUSH_SERVER + "/diag", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text: t})}).catch(() => {});
+});
 }
 </script>
 <script src="space.js"></script>
