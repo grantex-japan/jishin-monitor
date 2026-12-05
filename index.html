@@ -120,7 +120,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place">あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：5</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -176,7 +176,6 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
 <footer>
   出どころ：地震・津波・緊急地震速報・天気＝気象庁／宇宙と空＝アメリカ海洋大気庁（NOAA）宇宙天気予報センター（地磁気の下がり具合は京都大学の値）（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
   このページは自分で地震を予測しません。気象庁の発表をそのまま出しています。<br>
-  <span style="opacity:.6">（この画面の版：4）</span><br>
   「地震の通知」をオンにしておくと、この画面を閉じていても、緊急地震速報（警報）の通知が届きます。
 </footer>
 
@@ -638,7 +637,7 @@ $("btnPushTest").onclick = async () => {
 window.pushRegionChanged = () => { if (pushSub && PUSH_SERVER) postPush("/subscribe", pushSub).catch(() => {}); };
 setupPush().catch(e => window.__errs.push("setupPush " + e.message)).finally(() => {
   if (!PUSH_SERVER) return;
-  const t = `版4 home=${isHomeApp} standalone=${navigator.standalone} dm=${matchMedia("(display-mode: standalone)").matches} sw=${"serviceWorker" in navigator} pm=${"PushManager" in window} nt=${!!window.Notification} perm=${window.Notification ? Notification.permission : "-"} box=${$("pushBox").style.display || "show"} ua=${(navigator.userAgent.match(/OS [\d_]+/) || [""])[0]} err=${window.__errs.join(" / ")}`;
+  const t = `版5 home=${isHomeApp} standalone=${navigator.standalone} dm=${matchMedia("(display-mode: standalone)").matches} sw=${"serviceWorker" in navigator} pm=${"PushManager" in window} nt=${!!window.Notification} perm=${window.Notification ? Notification.permission : "-"} box=${$("pushBox").style.display || "show"} ua=${(navigator.userAgent.match(/OS [\d_]+/) || [""])[0]} err=${window.__errs.join(" / ")}`;
   fetch(PUSH_SERVER + "/diag", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text: t})}).catch(() => {});
 });
 }
