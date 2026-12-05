@@ -587,7 +587,7 @@ startWeatherTicker($("ticker"));
 /* ===== 地震の通知 =====
    通知サーバー（ネット上で24時間動く）に、このiPhoneの宛先を登録する。登録はボタンひとつ。
    ホーム画面から開いたときだけ使える（iPhoneの決まり）。 */
-const PUSH_SERVER = "";   // 通知サーバーの場所（できたら入れる）
+const PUSH_SERVER = "https://jishin-push.t-style-info1.workers.dev";   // 通知サーバーの場所（Cloudflare）
 const PUSH_KEY = "BGLPMW3tbHQtxm3LIV_scjui4SgW3ezZruDZVuef_CUXC-H2toaY1Pm8KFxAzPt0nmb5NSi55VvK4j8UzxbPz00";
 const b64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 const isHomeApp = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
