@@ -67,6 +67,18 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 #eew .cd{font-size:34px;font-weight:700}
 #eew .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 #eew .btns button{background:#fff;color:#b30012;border:0}
+.sw{padding:8px 12px 6px;border-bottom:1px solid var(--line)}
+.sw:last-child{border-bottom:0}
+.sw .hd{display:flex;align-items:baseline;gap:8px}
+.sw .ttl{font-size:14px;font-weight:700}
+.sw .what{font-size:12px;color:var(--sub)}
+.sw .val{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.sw .num{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.sw .unit{font-size:12px;color:var(--sub)}
+.lv{margin-left:auto;font-size:13px;font-weight:800;padding:2px 9px;border-radius:4px}
+.lv.l0{background:#1f6b3e;color:#d6ffe6}.lv.l1{background:#8a7a00;color:#fff7c0}.lv.l2{background:#c25a00;color:#fff}.lv.l3{background:#c0001b;color:#fff}.lv.lx{background:#33415f;color:#cfd8ee}
+.sw canvas{width:100%;height:80px;display:block;margin-top:4px}
+.sw .note{font-size:12px;color:var(--sub);margin-top:2px}
 .card{margin:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .card h3{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px}
 .card h3 small{margin-left:auto;color:var(--sub);font-weight:400}
@@ -107,6 +119,9 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
   <button id="btnSound">音をオンにする</button></div>
+<div class="sound" id="pushBox" style="display:none"><span id="pushMsg">緊急地震速報が出たら、画面を閉じていても通知が届くようにできます（Macの地震モニターが送ります）</span>
+  <button id="btnPush">地震の通知をオンにする</button>
+  <button id="btnPushCopy" style="display:none">もう一度コピーする</button></div>
 
 <div class="tbar" id="tbar">読み込み中…</div>
 
@@ -147,8 +162,13 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
   <div id="qlist"><div class="q"><div></div><div class="mt">読み込み中…</div></div></div>
 </section>
 
+<section class="card">
+  <h3>宇宙と空の様子<small id="spaceTime"></small></h3>
+  <div id="spaceCards"></div>
+</section>
+
 <footer>
-  出どころ：地震・津波・緊急地震速報・天気＝気象庁（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
+  出どころ：地震・津波・緊急地震速報・天気＝気象庁／宇宙と空＝アメリカ海洋大気庁（NOAA）宇宙天気予報センター（地磁気の下がり具合は京都大学の値）（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
   このページは自分で地震を予測しません。気象庁の発表をそのまま出しています。<br>
   ページを開いている間だけ動きます。閉じているときの知らせは、iPhoneの「緊急速報」や防災アプリを使ってください。
 </footer>
@@ -553,7 +573,50 @@ fetch(`${API}/history?codes=556&limit=1`, {cache:"no-store"}).then(r => r.json()
   const t = parseJst(d.issue?.time); if (t && Date.now() - t < 3 * 60e3) showEEW(d, false); }).catch(() => {});
 connectWS();
 startWeatherTicker($("ticker"));
+
+/* ===== 地震の通知（Macの地震モニターが、緊急地震速報をiPhoneに送る） =====
+   ホーム画面から開いたときだけ使える（iPhoneの決まり）。
+   「オンにする」を押す → 通知を許可 → このiPhoneの「宛先」をコピー → Macのメニューで貼りつける。 */
+const PUSH_KEY = "BGLPMW3tbHQtxm3LIV_scjui4SgW3ezZruDZVuef_CUXC-H2toaY1Pm8KFxAzPt0nmb5NSi55VvK4j8UzxbPz00";
+const b64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+const isHomeApp = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+let pushCode = "";
+async function copyPush(){
+  try { await navigator.clipboard.writeText(pushCode);
+        $("pushMsg").innerHTML = "<b>コピーしました。</b>Macの地震モニターの上のメニュー「通知」→「iPhoneの通知をつなぐ」を押してください。"; }
+  catch(e){ $("pushMsg").textContent = "コピーできませんでした。もう一度押してください。"; }
+  $("btnPushCopy").style.display = "";
+}
+async function setupPush(){
+  if (!("serviceWorker" in navigator)) return;
+  const reg = await navigator.serviceWorker.register("sw.js");
+  if (!isHomeApp || !("PushManager" in window)){ return; }
+  $("pushBox").style.display = "";
+  const sub = await reg.pushManager.getSubscription();
+  if (sub && Notification.permission === "granted"){
+    pushCode = "JISHIN-PUSH:" + JSON.stringify(sub);
+    $("pushMsg").textContent = "地震の通知はオンです。";
+    $("btnPush").style.display = "none"; $("btnPushCopy").style.display = "";
+    $("btnPushCopy").textContent = "Macにつなぎ直す（宛先をコピー）";
+  }
+}
+$("btnPush").onclick = async () => {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted"){ $("pushMsg").textContent = "通知が許可されませんでした。iPhoneの「設定」→「通知」→「地震モニター」でオンにしてから、もう一度押してください。"; return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(PUSH_KEY)});
+    pushCode = "JISHIN-PUSH:" + JSON.stringify(sub);
+    $("btnPush").style.display = "none";
+    await copyPush();
+  } catch(e){ $("pushMsg").textContent = "うまくいきませんでした（" + e.message + "）。もう一度押してください。"; }
+};
+$("btnPushCopy").onclick = copyPush;
+setupPush().catch(() => {});
 }
 </script>
+<script src="space.js"></script>
+<script>startSpace();</script>
 </body>
 </html>
