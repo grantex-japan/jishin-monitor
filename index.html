@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -21,6 +21,9 @@
 html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font:15px/1.5 "BIZ UDPGothic","Hiragino Kaku Gothic ProN",sans-serif;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
 header{position:relative;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 12px 10px;background:#0b1328;border-bottom:1px solid var(--line)}
+/* ホーム画面から開いたとき：時刻や電池の帯の下まで、見出しを下げる */
+@media (display-mode: standalone){ header{padding-top:calc(max(env(safe-area-inset-top), 50px) + 10px)} }
+html.homeapp header{padding-top:calc(max(env(safe-area-inset-top), 50px) + 10px)}
 header img{height:22px;max-width:110px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px}
 header h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
 .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#5dff8a;white-space:nowrap}
@@ -93,6 +96,7 @@ dialog select{width:100%;font-size:16px;padding:8px;margin:8px 0}
 </style>
 </head>
 <body>
+<script>if (navigator.standalone) document.documentElement.classList.add("homeapp");</script>
 <header>
   <img src="hyperai-logo.svg" alt="HYPER AI CREATION">
   <h1>地震モニター</h1>
@@ -383,10 +387,16 @@ const SND = {alarm:new Audio("sounds/alarm_8.wav"), detect:new Audio("sounds/det
 SND.alarm.loop = true;
 for (const a of Object.values(SND)){ a.preload = "auto"; a.setAttribute("playsinline", ""); }
 let soundReady = false, alarmOn = false;
-function setPlayback(){ try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch(e){} }
+function setPlayback(){ try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch(e){} }
+setPlayback();   // 最初から「再生」の種類にしておく（マナーモードでも鳴る種類）
+// 無音の音を、ずっと小さく流し続ける。消音（muted）でない音が流れていると、iPhoneは「音楽を再生中」とみなし、
+// マナーモードでも警報が鳴るようになる。
+const KEEP = new Audio("sounds/silence.wav"); KEEP.loop = true; KEEP.preload = "auto"; KEEP.setAttribute("playsinline", "");
+function keepAlive(){ if (!KEEP.paused) return; setPlayback(); const p = KEEP.play(); if (p && p.catch) p.catch(() => {}); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && soundReady) keepAlive(); });
 // 画面のどこかを押したときに、音を使えるようにしておく（一度で足りないこともあるので、押すたびに）
 function unlockSound(){
-  setPlayback();
+  setPlayback(); keepAlive();
   for (const [k, a] of Object.entries(SND)){
     if (k === "alarm" && alarmOn) continue;
     if (!a.paused) continue;
@@ -395,13 +405,13 @@ function unlockSound(){
     if (p && p.then) p.then(() => { if (!(k === "alarm" && alarmOn)){ a.pause(); a.currentTime = 0; } a.muted = false; soundReady = true; })
                       .catch(() => { a.muted = false; });
   }
-  try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch(e){}
 }
 document.addEventListener("touchend", unlockSound, {passive:true});
 document.addEventListener("click", unlockSound);
-function playSnd(k){ const a = SND[k]; if (!a) return; setPlayback(); a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
+function playSnd(k){ const a = SND[k]; if (!a) return; setPlayback(); keepAlive(); a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
 $("btnSound").onclick = () => {
-  unlockSound(); setTimeout(() => playSnd("detect"), 150);   // 鳴れば、音が使えるようになった合図
+  unlockSound(); try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch(e){}
+  setTimeout(() => playSnd("detect"), 150);   // 鳴れば、音が使えるようになった合図
   $("soundBox").style.display = "none"; store.set("soundOk", true);
 };
 function alarmStart(){ alarmOn = true; playSnd("alarm"); }   // 緊迫アラーム（止めるまで、くり返し鳴る）
