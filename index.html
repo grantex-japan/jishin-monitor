@@ -120,7 +120,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：5</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：6</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -601,8 +601,15 @@ async function postPush(path, sub){
 let pushSub = null;
 function pushOnView(){ $("pushBox").style.display = "none"; $("btnPushTest").style.display = ""; }
 async function setupPush(){
-  if (!PUSH_SERVER || !isHomeApp) return;   // ホーム画面から開いたときだけ
+  if (!PUSH_SERVER) return;
   const box = $("pushBox");
+  if (!isHomeApp){   // Safariで開いているとき：通知はホーム画面のアイコンからでないと使えない（iPhoneの決まり）
+    if (/iPhone|iPad/.test(navigator.userAgent)){
+      box.style.display = ""; $("btnPush").style.display = "none";
+      $("pushMsg").innerHTML = "<b>地震の通知を受け取るには</b><br>いまはSafariで開いています。下の共有ボタン（□に↑）→「ホーム画面に追加」を押し、<b>ホーム画面にできたアイコンから開いてください。</b>そこに「地震の通知をオンにする」ボタンが出ます。";
+    }
+    return;
+  }
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification){
     box.style.display = ""; $("btnPush").style.display = "none";
     $("pushMsg").textContent = "このiPhoneでは通知が使えません。「設定」→「一般」→「ソフトウェアアップデート」で、新しいiOSにしてください。";
@@ -637,7 +644,7 @@ $("btnPushTest").onclick = async () => {
 window.pushRegionChanged = () => { if (pushSub && PUSH_SERVER) postPush("/subscribe", pushSub).catch(() => {}); };
 setupPush().catch(e => window.__errs.push("setupPush " + e.message)).finally(() => {
   if (!PUSH_SERVER) return;
-  const t = `版5 home=${isHomeApp} standalone=${navigator.standalone} dm=${matchMedia("(display-mode: standalone)").matches} sw=${"serviceWorker" in navigator} pm=${"PushManager" in window} nt=${!!window.Notification} perm=${window.Notification ? Notification.permission : "-"} box=${$("pushBox").style.display || "show"} ua=${(navigator.userAgent.match(/OS [\d_]+/) || [""])[0]} err=${window.__errs.join(" / ")}`;
+  const t = `版6 home=${isHomeApp} standalone=${navigator.standalone} dm=${matchMedia("(display-mode: standalone)").matches} sw=${"serviceWorker" in navigator} pm=${"PushManager" in window} nt=${!!window.Notification} perm=${window.Notification ? Notification.permission : "-"} box=${$("pushBox").style.display || "show"} ua=${(navigator.userAgent.match(/OS [\d_]+/) || [""])[0]} err=${window.__errs.join(" / ")}`;
   fetch(PUSH_SERVER + "/diag", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text: t})}).catch(() => {});
 });
 }
