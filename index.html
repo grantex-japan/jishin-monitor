@@ -91,6 +91,11 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .info .nm{font-size:18px;font-weight:700}.info .mt{color:var(--sub);font-size:13px}
 .q{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
 .q.sel{background:#16223d}.q .s{height:40px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.qmore summary{list-style:none;cursor:pointer;padding:10px 12px;border-top:1px solid var(--line);text-align:center;color:#9cc4ff;font-weight:700;font-size:14px}
+.qmore summary::-webkit-details-marker{display:none}
+.qmore summary::after{content:" ▼"}
+.qmore[open] summary::after{content:" ▲"}
+.qmore[open] summary{color:var(--sub)}
 .q .nm{font-weight:700}.q .mt{color:var(--sub);font-size:12px}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 12px}
 .tools a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:6px;background:#1a2742;border:1px solid #33456b;color:var(--text);font-weight:700;text-decoration:none;text-align:center;padding:6px}
@@ -342,14 +347,19 @@ function addQuake(d){ const k = qKey(d), old = quakes.get(k);
   if (old && !(d.points || []).length && (old.points || []).length) d.points = old.points;
   quakes.set(k, d); return k; }
 const sorted = () => [...quakes.entries()].sort((a, b) => (b[1].earthquake?.time || "").localeCompare(a[1].earthquake?.time || ""));
+let qMoreOpen = false;   // 6つめから下を開いているか
 function renderList(){
   const list = sorted().slice(0, 15);
-  $("qlist").innerHTML = list.length ? list.map(([k, d]) => { const eq = d.earthquake || {}, h = eq.hypocenter || {};
+  const row = ([k, d]) => { const eq = d.earthquake || {}, h = eq.hypocenter || {};
     return `<div class="q${k === selectedKey ? " sel" : ""}" data-k="${esc(k)}"><div class="s" style="${scaleCss(eq.maxScale)}">${SCALE[eq.maxScale] || "—"}</div>
       <div><div class="nm">${esc(h.name || "震源を調べています")}　${(h.magnitude ?? -1) >= 0 ? "M" + Number(h.magnitude).toFixed(1) : ""}</div>
-      <div class="mt">${esc(niceTime(eq.time))}　${h.depth > 0 ? "深さ" + h.depth + "km" : ""}</div></div></div>`; }).join("")
+      <div class="mt">${esc(niceTime(eq.time))}　${h.depth > 0 ? "深さ" + h.depth + "km" : ""}</div></div></div>`; };
+  const top = list.slice(0, 5), more = list.slice(5);
+  $("qlist").innerHTML = list.length ? top.map(row).join("") +
+      (more.length ? `<details class="qmore"${qMoreOpen ? " open" : ""}><summary>もっと見る（あと${more.length}件）</summary>${more.map(row).join("")}</details>` : "")
     : `<div class="q"><div></div><div class="mt">まだ届いていません</div></div>`;
 }
+$("qlist").addEventListener("toggle", e => { if (e.target.matches?.(".qmore")) qMoreOpen = e.target.open; }, true);
 $("qlist").addEventListener("click", e => { const el = e.target.closest(".q[data-k]"); if (!el) return;
   selectedKey = el.dataset.k; if (!eewActive){ mapState = {kind:"quake", data:quakes.get(selectedKey)}; drawMap(); updateTsunamiBar(); } renderList(); });
 function showLatest(){ const t = sorted()[0]; if (!t || eewActive) return; selectedKey = t[0]; mapState = {kind:"quake", data:t[1]}; drawMap(); updateTsunamiBar(); renderList(); }
