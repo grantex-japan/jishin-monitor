@@ -123,7 +123,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：7</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：8</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -598,6 +598,8 @@ function handleW(d, test){
     if (firstW && !eewActive){ mapState = {kind:"kwave"}; drawMap(); waveTick(); scrollTo({top:0, behavior:"smooth"}); }
   }
   const M = magTxt(d.Magunitude ?? d.Magnitude), I = intTxt(d.MaxIntensity), warn = !!d.isWarn;
+  // 警報の音（ビービー）は、予想最大震度4以上のときだけ。3以下はピッピッピッと読み上げだけ
+  if (/^(4|5弱|5強|6弱|6強|7)/.test(I) && !alarmed.has("w" + id)){ alarmed.add("w" + id); alarmStart(); }
   if (d.isFinal) pipiFinal = Date.now();
   if (!e){
     e = {mag:M, int:I, src:"wolfx", warnSaid:warn}; eqSaid.set(id, e);
