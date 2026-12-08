@@ -123,7 +123,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：8</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：9</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -370,14 +370,19 @@ function renderList(){
 $("qlist").addEventListener("toggle", e => { if (e.target.matches?.(".qmore")) qMoreOpen = e.target.open; }, true);
 $("qlist").addEventListener("click", e => { const el = e.target.closest(".q[data-k]"); if (!el) return;
   selectedKey = el.dataset.k; if (!eewActive){ mapState = {kind:"quake", data:quakes.get(selectedKey)}; drawMap(); updateTsunamiBar(); } renderList(); });
-function showLatest(){ const t = sorted()[0]; if (!t || eewActive || kWave) return; selectedKey = t[0]; mapState = {kind:"quake", data:t[1]}; drawMap(); updateTsunamiBar(); renderList(); }
+let latestShown = null;
+function showLatest(){ const t = sorted()[0]; if (!t || eewActive || kWave) return; selectedKey = t[0]; latestShown = t[0]; mapState = {kind:"quake", data:t[1]}; drawMap(); updateTsunamiBar(); renderList(); }
 async function loadQuakes(first){
   try {
     const arr = await (await fetch(`${API}/history?codes=551&limit=40`, {cache:"no-store"})).json();
     arr.reverse().forEach(addQuake); $("srcNote").textContent = "P2P地震情報";
   } catch(e){ await loadJma(); }
   const o = jst(new Date()); $("listTime").textContent = `${o.hour}:${o.minute} 確認`;
-  if (first || !selectedKey) showLatest(); else renderList();
+  // 新しい地震が増えていたら地図をいちばん新しい地震に、同じ地震の続報なら地図の中身を新しくする
+  const top = sorted()[0];
+  if (first || !selectedKey || (top && top[0] !== latestShown)) { showLatest(); renderList(); }
+  else if (!eewActive && !kWave && mapState.kind === "quake" && quakes.get(selectedKey) !== mapState.data){ mapState = {kind:"quake", data:quakes.get(selectedKey)}; drawMap(); updateTsunamiBar(); renderList(); }
+  else renderList();
 }
 // 予備：気象庁の地震情報（震源・規模・最大震度）
 const JMA_MAXI = {"1":10,"2":20,"3":30,"4":40,"5-":45,"5+":50,"6-":55,"6+":60,"7":70};
@@ -671,7 +676,7 @@ function connectWS(){
   ws.onopen = () => { wsWait = 2000; };
   ws.onmessage = ev => { let d; try { d = JSON.parse(ev.data); } catch(e){ return; }
     const id = d.id || d._id; if (id){ if (seen.has(id)) return; seen.add(id); }
-    if (d.code === 551){ const k = addQuake(d); if (!eewActive){ selectedKey = k; mapState = {kind:"quake", data:quakes.get(k)}; drawMap(); updateTsunamiBar(); } renderList();
+    if (d.code === 551){ const k = addQuake(d); if (!eewActive){ selectedKey = k; if (k === sorted()[0][0]) latestShown = k; mapState = {kind:"quake", data:quakes.get(k)}; drawMap(); updateTsunamiBar(); } renderList();
       if ((d.earthquake?.maxScale ?? 0) >= 40) chime(); }
     else if (d.code === 552){ tsunamiNow = d; tsunamiTest = false; updateTsunamiBar(); if (!d.cancelled) playSnd("chime"); }
     else if (d.code === 556 && !d.test) showEEW(d, false); };
