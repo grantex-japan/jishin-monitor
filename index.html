@@ -123,7 +123,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：9</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：10</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -334,6 +334,7 @@ function drawMap(){
   renderInfo();
 }
 function renderInfo(){
+  if (mapState.kind === "kwave" && kEew && !kEew.isCancel){ $("info").innerHTML = kInfoHtml(); kInfoTick(); return; }
   if (mapState.kind !== "quake"){ $("info").innerHTML = ""; return; }
   const eq = mapState.data.earthquake || {}, h = eq.hypocenter || {};
   const o2 = jst(parseJst(eq.time) || new Date()), st = scaleStyle(eq.maxScale);
@@ -456,7 +457,9 @@ $("btnSound").onclick = () => {
   unlockSound(); try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch(e){}
   $("soundBox").style.display = "none"; store.set("soundOk", true);
 };
-function alarmStart(){ alarmOn = true; pipiOff(); playSnd("alarm"); }   // 緊迫アラーム（止めるまで、くり返し鳴る）
+// 緊迫アラーム（止めるまで、くり返し鳴る）。iPhoneは音の大きさを変えられないので、試しのときは3秒だけ鳴らす
+let alarmTestTimer = null;
+function alarmStart(test){ alarmOn = true; pipiOff(); playSnd("alarm"); clearTimeout(alarmTestTimer); if (test) alarmTestTimer = setTimeout(alarmStop, 3000); }
 function alarmStop(){ alarmOn = false; SND.alarm.pause(); SND.alarm.currentTime = 0; }
 function pipiOff(){ SND.pipi.pause(); SND.pipi.currentTime = 0; }
 function chime(){ playSnd("detect"); }
@@ -493,7 +496,7 @@ function showEEW(d, isTest){
     const g = myRegion && REGION_BY_CODE.get(myRegion), mine = myArea(d);
     $("eMeK").textContent = g ? `あなたの場所（${g.name}）` : "あなたの場所"; $("eMeV").textContent = mine ? `予想 震度${scaleRange(mine)}` : "警報の地域に入っていません";
     mapState = {kind:"eew", data:d}; drawMap(); waveTick(); startCountdown();
-    if (eewMax(d) >= 50 && !alarmed.has(eewEvent)){ alarmed.add(eewEvent); alarmStart();
+    if ((myArea(d)?.scaleFrom || 0) >= 40 && !alarmed.has(eewEvent)){   // あなたの場所の予想震度が4以上のときだけ鳴らす alarmed.add(eewEvent); alarmStart(eewIsTest);
       // 揺れがもう届いているときは、20秒だけ鳴らして知らせる
       if (arrivedAlready(myArea(d))){ stoppedAtMe = true; setTimeout(() => { if (eewEvent === d.issue?.eventId) alarmStop(); }, 20e3); } }
     else if (first) chime();
@@ -603,14 +606,17 @@ function handleW(d, test){
     if (firstW && !eewActive){ mapState = {kind:"kwave"}; drawMap(); waveTick(); scrollTo({top:0, behavior:"smooth"}); }
   }
   const M = magTxt(d.Magunitude ?? d.Magnitude), I = intTxt(d.MaxIntensity), warn = !!d.isWarn;
-  // 警報の音（ビービー）は、予想最大震度4以上のときだけ。3以下はピッピッピッと読み上げだけ
-  if (/^(4|5弱|5強|6弱|6強|7)/.test(I) && !alarmed.has("w" + id)){ alarmed.add("w" + id); alarmStart(); }
+  // 警報の音は、ここでは鳴らさない（この速報には地域ごとの予想震度が無い）。
+  // 鳴らすのは、気象庁の警報（P2P）で「あなたの場所の予想震度が4以上」と出たときだけ（showEEW のほう）
+  if (mapState.kind === "kwave") renderInfo();   // 続報で数字が変わったら、窓も新しくする
   if (d.isFinal) pipiFinal = Date.now();
   if (!e){
     e = {mag:M, int:I, src:"wolfx", warnSaid:warn}; eqSaid.set(id, e);
     startPipi(id);
     let t = (test ? "これは試しです。" : "") + (warn ? "緊急地震速報。" : "") + (d.Hypocenter ? `${d.Hypocenter}で地震が発生しました。` : "地震が発生しました。");
     if (M) t += `推定マグニチュード${M}。`; if (I) t += `推定最大震度${I}。`; if (warn) t += "強い揺れに警戒してください。";
+    const a = kArrival(d), left = a ? Math.round((a.t - Date.now()) / 1000) : 0;
+    if (left >= 5) t += `${a.name}に揺れが届くまで、およそ${left}秒。`;
     speak(t); return;
   }
   if (e.cancel) return;
@@ -629,6 +635,33 @@ function showK(d, test){
     `${test ? "【試し】" : ""}緊急地震速報（${d.isWarn ? "警報" : "予報"}）第${d.Serial || "?"}報${d.isFinal ? "（最終）" : ""}　${d.Hypocenter || ""}　` +
     `${magTxt(d.Magunitude ?? d.Magnitude) ? "M" + magTxt(d.Magunitude ?? d.Magnitude) : ""}　予想最大震度${intTxt(d.MaxIntensity) || "不明"}`;
 }
+/* 小さな地震（予報）でも、地図の下の窓に「推定最大震度・推定マグニチュード・深さ・揺れが届く時刻（目安）」を出す。
+   数字は気象庁の発表そのまま。届く時刻だけは、円と同じ「大きな揺れはだいたい秒速3.8km」で、あなたの場所までの距離から出した目安 */
+function kArrival(d){
+  const g = myRegion && REGION_BY_CODE.get(myRegion), o = parseJst(d.OriginTime), lat = +d.Latitude, lon = +d.Longitude;
+  if (!g || !o || !isFinite(lat) || !isFinite(lon)) return null;
+  const epi = kmBetween(lon, lat, g.label[0], g.label[1]);
+  return {name:g.name, t:new Date(o.getTime() + Math.hypot(epi, +d.Depth || 0) / 3.8 * 1000)};
+}
+function kInfoHtml(){
+  const d = kEew, I = intTxt(d.MaxIntensity), st = scaleStyle(({"1":10,"2":20,"3":30,"4":40,"5弱":45,"5強":50,"6弱":55,"6強":60,"7":70})[I] || 0);
+  const M = magTxt(d.Magunitude ?? d.Magnitude), dep = +d.Depth, o = parseJst(d.OriginTime), oj = o && jst(o), arr = kArrival(d);
+  return `<div class="qcard" style="grid-column:1/-1"><div class="qh"><div class="qp">${esc(d.Hypocenter || "震源を調べています")}</div>
+    <div class="qt">${oj ? `${+oj.month}月${+oj.day}日 ${oj.hour}:${oj.minute}:${oj.second} ごろ発生　` : ""}緊急地震速報（${d.isWarn ? "警報" : "予報"}）第${esc(d.Serial || "?")}報${d.isFinal ? "（最終）" : ""}</div></div>
+    <div class="qr qmax" style="background:${st.bg};color:${st.fg}"><span class="qk"><span class="qbig">推定</span><br>最大震度</span><b>${esc(I || "不明")}</b></div>
+    ${arr ? `<div class="qr qarr"><span class="qk"><span class="qbig">推定</span><br>到着予想時刻<br><span>（${esc(arr.name)}・目安）</span></span><b id="kArr">—</b></div>` : ""}
+    <div class="qr"><span class="qk"><span class="qbig" style="font-size:14px">推定</span><br>マグニチュード</span><b>${M || "不明"}</b></div>
+    <div class="qr"><span class="qk">深さ</span><b>${isFinite(dep) ? (dep > 0 ? dep + "<small>km</small>" : "ごく浅い") : "不明"}</b></div>
+    <div class="qr" style="padding:6px 12px"><button data-act="stopAlarm" style="flex:1;font-size:16px;padding:8px;font-weight:800">警報の音を止める</button></div></div>`;
+}
+function kInfoTick(){
+  const el = $("kArr"); if (!el || !kEew) return;
+  const a = kArrival(kEew); if (!a) return;
+  const o = jst(a.t), left = Math.round((a.t - Date.now()) / 1000);
+  el.innerHTML = `${o.hour}:${o.minute}:${o.second}<small>${left > 0 ? `あと約${left}秒` : "到達済み"}</small>`;
+}
+setInterval(() => { if (mapState.kind === "kwave") kInfoTick(); }, 500);
+$("info").addEventListener("click", e => { if (e.target.closest('[data-act="stopAlarm"]')){ alarmStop(); stopPipi(); } });
 function clearK(){ kEew = null; $("kEew").className = ""; stopPipi(); kWave = null; if (!eewActive){ $("waves").innerHTML = ""; if (mapState.kind === "kwave"){ mapState = {kind:"none"}; showLatest(); drawMap(); } } }
 /* ピッピッピッ：円と一緒に鳴らす。iPhoneでは揺れの様子が見られないので、
    最終報から15秒たったら止める（最終報が来なくても、長くて90秒） */
@@ -666,7 +699,7 @@ $("btnTestS").onclick = () => {
   const steps = [["3.1","1"],["3.4","2"],["3.4","2"],["3.6","2"],["3.6","3"],["3.7","3"]];
   steps.forEach(([m, i], n) => setTimeout(() => handleW({type:"jma_eew", EventID:id, Serial:n + 1, OriginTime:ot, Hypocenter:`${g ? g.pref || "" : ""}（試しの震源）`,
     Latitude:lat, Longitude:lon, Depth:10, Magunitude:m, MaxIntensity:i, isWarn:false, isFinal:n === steps.length - 1, isCancel:false, isTraining:false}, true), n * 4000));
-  setTimeout(() => { kTest = false; clearK(); }, 60e3);
+  setTimeout(() => { kTest = false; clearK(); alarmStop(); }, 60e3);
 };
 
 /* ===== すぐ届く知らせ（P2P地震情報の常時接続） ===== */
