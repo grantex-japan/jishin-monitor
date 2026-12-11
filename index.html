@@ -123,7 +123,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：10</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：11</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -649,7 +649,7 @@ function kInfoHtml(){
   return `<div class="qcard" style="grid-column:1/-1"><div class="qh"><div class="qp">${esc(d.Hypocenter || "震源を調べています")}</div>
     <div class="qt">${oj ? `${+oj.month}月${+oj.day}日 ${oj.hour}:${oj.minute}:${oj.second} ごろ発生　` : ""}緊急地震速報（${d.isWarn ? "警報" : "予報"}）第${esc(d.Serial || "?")}報${d.isFinal ? "（最終）" : ""}</div></div>
     <div class="qr qmax" style="background:${st.bg};color:${st.fg}"><span class="qk"><span class="qbig">推定</span><br>最大震度</span><b>${esc(I || "不明")}</b></div>
-    ${arr ? `<div class="qr qarr"><span class="qk"><span class="qbig">推定</span><br>到着予想時刻<br><span>（${esc(arr.name)}・目安）</span></span><b id="kArr">—</b></div>` : ""}
+    ${arr ? `<div class="qr qarr"><span class="qk"><span class="qbig">到達まで</span><br>${esc(arr.name)}<br><span>（目安）</span></span><b id="kArr">—</b></div>` : ""}
     <div class="qr"><span class="qk"><span class="qbig" style="font-size:14px">推定</span><br>マグニチュード</span><b>${M || "不明"}</b></div>
     <div class="qr"><span class="qk">深さ</span><b>${isFinite(dep) ? (dep > 0 ? dep + "<small>km</small>" : "ごく浅い") : "不明"}</b></div>
     <div class="qr" style="padding:6px 12px"><button data-act="stopAlarm" style="flex:1;font-size:16px;padding:8px;font-weight:800">警報の音を止める</button></div></div>`;
@@ -658,7 +658,7 @@ function kInfoTick(){
   const el = $("kArr"); if (!el || !kEew) return;
   const a = kArrival(kEew); if (!a) return;
   const o = jst(a.t), left = Math.round((a.t - Date.now()) / 1000);
-  el.innerHTML = `${o.hour}:${o.minute}:${o.second}<small>${left > 0 ? `あと約${left}秒` : "到達済み"}</small>`;
+  el.innerHTML = left > 0 ? `<small style="display:inline;font-size:15px;color:#fff">あと</small>${left}<small style="display:inline;font-size:18px;color:#ffe600">秒</small>` : '<span style="font-size:26px">到達済み</span>';
 }
 setInterval(() => { if (mapState.kind === "kwave") kInfoTick(); }, 500);
 $("info").addEventListener("click", e => { if (e.target.closest('[data-act="stopAlarm"]')){ alarmStop(); stopPipi(); } });
