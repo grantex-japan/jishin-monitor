@@ -134,6 +134,7 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .card h3 small{margin-left:auto;color:var(--sub);font-weight:400}
 .mapbox{position:relative;height:min(92vw,460px);background:#0a1224}
 .mapbox svg{position:absolute;inset:0;width:100%;height:100%}
+#shakeOver{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .lbl{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;border-radius:3px;padding:0 4px;border:1px solid #0b1020;white-space:nowrap;pointer-events:none}
 .info{padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
 .big{width:74px;height:74px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;font-weight:700;line-height:1}
@@ -170,7 +171,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：12</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：13</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -201,7 +202,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
 
 <section class="card">
   <h3 id="mapTitle">各地の震度<small id="listTime"></small></h3>
-  <div class="mapbox" id="mapbox"><svg id="map"></svg><svg id="waves"></svg><div id="lbls"></div></div>
+  <div class="mapbox" id="mapbox"><svg id="map"></svg><canvas id="shakeOver"></canvas><svg id="waves"></svg><div id="lbls"></div></div>
   <div class="legend" id="legend"></div>
   <div class="info" id="info"></div>
 </section>
@@ -379,6 +380,7 @@ function drawMap(){
     placed.push([x, y, w]); html += `<div class="lbl" style="left:${x}px;top:${y}px;${scaleCss(v)}">${SCALE[v]}</div>`;
   }
   $("lbls").innerHTML = html;
+  drawShakeOver();
   $("mapTitle").firstChild.textContent = mapState.kind === "kwave" ? "緊急地震速報（予報）：揺れの広がり（目安）" : mapState.kind === "eew" ? "緊急地震速報：揺れの広がり（目安）" : mapState.kind === "quake" ? `${niceTime(mapState.data.earthquake?.time)}の地震：各地の震度` : "各地の震度";
   renderInfo();
 }
@@ -919,6 +921,77 @@ startWeatherTicker($("ticker"));
    通知サーバー（ネット上で24時間動く）に、このiPhoneの宛先を登録する。登録はボタンひとつ。
    ホーム画面から開いたときだけ使える（iPhoneの決まり）。 */
 const PUSH_SERVER = "https://jishin-push.t-style-info1.workers.dev";   // 通知サーバーの場所（Cloudflare）
+
+/* ===== 強震モニタ（防災科研）の「いまの揺れ」を、地図の上に点で重ねる =====
+   iPhone の画面は https なので、強震モニタ（http）は通知サーバーに取り次いでもらう。
+   画面を見ているあいだだけ、2秒ごとに取りにいく（サーバーの無料の回数を使いすぎないため） */
+const KMONI_RELAY = PUSH_SERVER + "/kmoni/";
+let kmoniOffset = null, kmoniOffsetAt = 0, kmoniBusy = false;
+const shakeCv = document.createElement("canvas"); shakeCv.width = 352; shakeCv.height = 400;
+const shakeCtx = shakeCv.getContext("2d", {willReadFrequently:true});
+function colorToShindo(r, g, b){   // 強震モニタの色 → リアルタイム震度（−3〜7）
+  const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255, v = mx, s = mx ? (mx - mn) / mx : 0;
+  if (v <= 0.1 || s <= 0.75) return null;
+  let h = 0; const d = mx - mn, R = r / 255, G = g / 255, B = b / 255;
+  if (mx === R) h = ((G - B) / d) % 6; else if (mx === G) h = (B - R) / d + 2; else h = (R - G) / d + 4;
+  h = (h * 60 + 360) % 360 / 360;
+  let p;
+  if (h > 0.1476) p = 280.31*h**6 - 916.05*h**5 + 1142.6*h**4 - 709.95*h**3 + 234.65*h**2 - 40.27*h + 3.2217;
+  else if (h > 0.001) p = 151.4*h**4 - 49.32*h**3 + 6.753*h**2 - 2.481*h + 0.9033;
+  else p = -0.005171*v**2 - 0.3282*v + 1.2236;
+  return Math.max(0, p) * 10 - 3;
+}
+var shakePts = [];
+function collectShakePts(data){
+  const pts = [], W4 = 352 * 4, on = i => data[i + 3] && colorToShindo(data[i], data[i + 1], data[i + 2]) != null;
+  for (let y = 1; y < 399; y++) for (let x = 1; x < 351; x++){
+    const i = (y * 352 + x) * 4; if (!on(i)) continue;
+    if (!on(i - 4) || !on(i + 4) || !on(i - W4) || !on(i + W4)) continue;   // 点のまん中だけ
+    pts.push([x, y, data[i], data[i + 1], data[i + 2], colorToShindo(data[i], data[i + 1], data[i + 2])]);
+  }
+  pts.sort((a, b) => a[5] - b[5]);   // 強い点を上にかく
+  shakePts = pts; drawShakeOver();
+}
+function drawShakeOver(){
+  const cv = $("shakeOver"), box = $("mapbox"), W = box.clientWidth, H = box.clientHeight;
+  if (!cv || !W || !H || !proj) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const rad = Math.max(2.5, Math.min(8, proj.s * 0.035));
+  for (const [px, py, R, G, B, I] of shakePts){
+    const x = proj.X(137 + (px - 170.48) / 20.17), y = proj.Y(37 - (py - 226.5) / 24.56);
+    if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
+    // 揺れていない点（震度0.5未満）は小さく薄く、揺れている点は大きくはっきり
+    const strong = I >= 0.5, rr = strong ? rad * (1 + Math.min(I, 5) * 0.15) : I >= -0.5 ? rad * 0.5 : rad * 0.35;
+    c.globalAlpha = strong ? 1 : I >= -0.5 ? 0.5 : 0.22;
+    c.beginPath(); c.arc(x, y, rr, 0, 6.2832); c.fillStyle = `rgb(${R},${G},${B})`; c.fill();
+    if (strong){ c.lineWidth = 1; c.strokeStyle = "rgba(0,0,0,.6)"; c.stroke(); }
+  }
+  c.globalAlpha = 1;
+}
+async function kmoniSync(){
+  const j = await (await fetch(KMONI_RELAY + "webservice/server/pros/latest.json", {cache:"no-store"})).json();
+  const t = new Date(j.latest_time.replace(/\//g, "-").replace(" ", "T") + "+09:00").getTime();
+  if (!isNaN(t)){ kmoniOffset = t - Date.now(); kmoniOffsetAt = Date.now(); }
+}
+async function tickKmoni(){
+  if (kmoniBusy || document.visibilityState !== "visible") return;
+  kmoniBusy = true;
+  try {
+    if (kmoniOffset == null || Date.now() - kmoniOffsetAt > 120e3) await kmoniSync();
+    const d = new Date(Date.now() + kmoniOffset - 1000 + 9 * 3600e3), p = n => String(n).padStart(2, "0");
+    const day = `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}`, st = day + `${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}`;
+    const r = await fetch(`${KMONI_RELAY}data/map_img/RealTimeImg/jma_s/${day}/${st}.jma_s.gif`);
+    if (r.ok){
+      const bm = await createImageBitmap(await r.blob());
+      shakeCtx.clearRect(0, 0, 352, 400); shakeCtx.drawImage(bm, 0, 0); bm.close();
+      collectShakePts(shakeCtx.getImageData(0, 0, 352, 400).data);
+    } else kmoniOffset = null;
+  } catch(e){ kmoniOffset = null; }
+  kmoniBusy = false;
+}
+setInterval(tickKmoni, 2000); tickKmoni();
 const PUSH_KEY = "BGLPMW3tbHQtxm3LIV_scjui4SgW3ezZruDZVuef_CUXC-H2toaY1Pm8KFxAzPt0nmb5NSi55VvK4j8UzxbPz00";
 const b64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 const isHomeApp = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
