@@ -132,6 +132,11 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .card{margin:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .card h3{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px}
 .card h3 small{margin-left:auto;color:var(--sub);font-weight:400}
+.k3dcard{background:#06121f;border-color:#1d3a5c}
+.k3dbox{position:relative;height:min(105vw,440px)}
+#k3d{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.k3dlg{display:flex;align-items:center;gap:6px;font-size:11px;color:#8fb3d9;padding:5px 10px}
+.k3dlg i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,rgb(0,150,200),rgb(0,220,255),rgb(80,255,220),rgb(230,255,60),rgb(255,225,30),rgb(255,150,20),rgb(255,60,30),rgb(255,20,90),rgb(255,80,230))}
 .mapbox{position:relative;height:min(92vw,460px);background:#0a1224}
 .mapbox svg{position:absolute;inset:0;width:100%;height:100%}
 #shakeOver{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -176,7 +181,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：15</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：16</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -211,6 +216,12 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
     <div class="kmini" id="kmini"><img alt="" id="kminiBase"><canvas id="kminiCv" width="352" height="400"></canvas><span id="kminiT">強震モニタ</span></div></div>
   <div class="legend" id="legend"></div>
   <div class="info" id="info"></div>
+</section>
+
+<section class="card k3dcard">
+  <h3>いまの揺れ（立体）<small>指で左右に回す・2本指で近づく</small></h3>
+  <div class="k3dbox"><canvas id="k3d"></canvas></div>
+  <div class="k3dlg">弱い<i></i>強い</div>
 </section>
 
 <div class="tools">
@@ -947,7 +958,7 @@ function colorToShindo(r, g, b){   // 強震モニタの色 → リアルタイ�
   else p = -0.005171*v**2 - 0.3282*v + 1.2236;
   return Math.max(0, p) * 10 - 3;
 }
-var shakePts = [];
+var shakePts = [], k3dTime = "";
 function collectShakePts(data){
   const pts = [], W4 = 352 * 4, on = i => data[i + 3] && colorToShindo(data[i], data[i + 1], data[i + 2]) != null;
   for (let y = 1; y < 399; y++) for (let x = 1; x < 351; x++){
@@ -956,7 +967,7 @@ function collectShakePts(data){
     pts.push([x, y, data[i], data[i + 1], data[i + 2], colorToShindo(data[i], data[i + 1], data[i + 2])]);
   }
   pts.sort((a, b) => a[5] - b[5]);   // 強い点を上にかく
-  shakePts = pts; drawShakeOver();
+  shakePts = pts; drawShakeOver(); if (window.k3dDraw) k3dDraw();
 }
 function drawShakeOver(){
   const cv = $("shakeOver"), box = $("mapbox"), W = box.clientWidth, H = box.clientHeight;
@@ -995,10 +1006,180 @@ async function tickKmoni(){
       collectShakePts(shakeCtx.getImageData(0, 0, 352, 400).data);
       const kc = $("kminiCv").getContext("2d"); kc.clearRect(0, 0, 352, 400); kc.drawImage(shakeCv, 0, 0);
       $("kminiT").textContent = `強震モニタ ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+      k3dTime = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`; k3dDraw();
     } else kmoniOffset = null;
   } catch(e){ kmoniOffset = null; }
   kmoniBusy = false;
 }
+/* ===== 立体（3D）の強震モニタ =====
+   斜めから見下ろした日本の上に、観測点ごとに光る柱を立てる。柱の高さと色＝いまの揺れの強さ（強震モニタの値）。
+   暗い海に、厚みのある陸、明るく光る柱で、かっこよく・見やすく。 */
+const K3D_DEF = {yaw:-14, pitch:56, zoom:1, cx:137.6, cy:37.2};
+let k3dOn = true, k3dV = Object.assign({}, K3D_DEF, store.get("k3dView5", {}));
+let k3dLand = null, k3dLandKey = "";
+const K3D_COS = Math.cos(37 * Math.PI / 180);
+// 海溝・トラフのおおよその位置（地図に目安として引く線）
+const K3D_TRENCH = [
+  {name:"千島海溝", at:[147.6, 42.6], pts:[[152, 46.6], [149.5, 44.6], [147.5, 42.9], [145.6, 41.7], [144.3, 40.9]]},
+  {name:"日本海溝", at:[144.2, 38.6], pts:[[144.3, 40.9], [144.3, 39.5], [143.9, 38], [143.1, 36.6], [142.3, 35.1], [142, 34.1]]},
+  {name:"伊豆・小笠原海溝", at:[142.7, 30.5], pts:[[142, 34.1], [142.3, 32], [142.6, 30], [142.7, 28], [142.3, 26]]},
+  {name:"相模トラフ", at:[140.3, 34.4], pts:[[139.3, 35.1], [139.9, 34.7], [141, 34.3], [142, 34.1]]},
+  {name:"南海トラフ", at:[134.3, 32.4], pts:[[138.6, 35], [138.4, 34.2], [137.4, 33.6], [136, 33], [134.5, 32.6], [133, 32.2], [132.2, 31.6], [131.8, 31.2]]},
+  {name:"南西諸島海溝", at:[130.5, 28.2], pts:[[131.8, 31.2], [131.5, 30], [130.8, 28.8], [129.5, 27.5], [128.4, 26.3], [127, 25.1], [125, 24.1]]}];
+// 右の列に出す町（揺れの線グラフと、いまの数字）
+const K3D_CITY = [["札幌",141.35,43.06],["釧路",144.38,42.98],["青森",140.74,40.82],["仙台",140.87,38.27],["宇都宮",139.88,36.56],["東京",139.69,35.69],
+  ["新潟",139.02,37.90],["名古屋",136.91,35.18],["大阪",135.50,34.69],["広島",132.46,34.39],["福岡",130.40,33.59],["鹿児島",130.56,31.60]];
+const K3D_COL = 84;   // 右の列のはば
+let k3dHist = K3D_CITY.map(() => []), k3dHistRef = null;
+function k3dSetup(){
+  k3dDraw(true);
+}
+function k3dProj(W, H){
+  const v = k3dV, th = v.yaw * Math.PI / 180, ph = v.pitch * Math.PI / 180;
+  const ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ph), sp = Math.sin(ph), D = 2300;
+  const raw = (lon, lat, z) => {
+    const x0 = (lon - v.cx) * 111 * K3D_COS, y0 = (lat - v.cy) * 111;
+    const x = x0 * ct - y0 * st, y = x0 * st + y0 * ct;
+    const depth = y * sp - z * cp, k = D / Math.max(300, D + depth);
+    return [x * k, -(y * cp + z * sp) * k, depth, k];
+  };
+  const cs = [[129, 31], [146, 43.4], [141.7, 45.6], [128.6, 33], [140, 35], [131, 30.8]].map(q => raw(q[0], q[1], 0));
+  const x0 = Math.min(...cs.map(q => q[0])), x1 = Math.max(...cs.map(q => q[0])), y0 = Math.min(...cs.map(q => q[1])), y1 = Math.max(...cs.map(q => q[1]));
+  const s = Math.min((W - K3D_COL) * .86 / (x1 - x0), H * .82 / (y1 - y0)) * v.zoom, ox = (W - K3D_COL) / 2 - (x0 + x1) / 2 * s, oy = H * .56 - (y0 + y1) / 2 * s;
+  return (lon, lat, z = 0) => { const q = raw(lon, lat, z); return [ox + q[0] * s, oy + q[1] * s, q[2], q[3] * s]; };
+}
+// 揺れの強さ → 明るい色（暗い背景でもよく見える色にした）
+function k3dColor(I){
+  const st = [[-3, [0, 150, 200]], [-1, [0, 220, 255]], [0, [80, 255, 220]], [1, [230, 255, 60]], [2, [255, 225, 30]],
+    [3, [255, 150, 20]], [4, [255, 60, 30]], [5, [255, 20, 90]], [6, [255, 80, 230]], [7, [255, 255, 255]]];
+  if (I <= st[0][0]) return st[0][1]; if (I >= 7) return st[9][1];
+  for (let i = 1; i < st.length; i++) if (I <= st[i][0]){ const [a, ca] = st[i - 1], [b, cb] = st[i], t = (I - a) / (b - a);
+    return ca.map((v, j) => Math.round(v + (cb[j] - v) * t)); }
+  return st[9][1];
+}
+function k3dDraw(force){
+  if (!k3dOn) return;
+  const cv = $("k3d"), box = cv.parentElement, W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); force = true; }
+  const P = k3dProj(W, H);
+  // 海と陸は、見る向きや大きさが変わったときだけかき直す（毎秒はかかない）
+  const key = [W, H, dpr, k3dV.yaw, k3dV.pitch, k3dV.zoom, k3dV.cx, k3dV.cy].join(",");
+  if (force || key !== k3dLandKey || !k3dLand){
+    k3dLandKey = key; k3dLand = k3dLand || document.createElement("canvas");
+    k3dLand.width = cv.width; k3dLand.height = cv.height;
+    const c = k3dLand.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // 海：ほとんど黒に近い紺
+    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#02070d"); bg.addColorStop(1, "#06131d");
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    const sea = c.createRadialGradient(W * .4, H * .6, 10, W * .4, H * .6, Math.max(W, H) * .7);
+    sea.addColorStop(0, "rgba(20,60,80,.45)"); sea.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = sea; c.fillRect(0, 0, W, H);
+    // 陸：暗い灰色。下に少し厚み
+    const top = new Path2D(); for (const g of REGIONS) for (const ring of g.rings){
+      ring.forEach((q, i) => { const t = P(q[0], q[1], 0); i ? top.lineTo(t[0], t[1]) : top.moveTo(t[0], t[1]); }); top.closePath(); }
+    const dz = z => P(k3dV.cx, k3dV.cy, z)[1] - P(k3dV.cx, k3dV.cy, 0)[1];
+    const TH = 30;
+    for (let z = -TH; z < 0; z += 3){ const f = (z + TH) / TH;
+      c.fillStyle = `rgb(${Math.round(6 + 14 * f)},${Math.round(12 + 18 * f)},${Math.round(16 + 20 * f)})`;
+      c.save(); c.translate(0, dz(z)); c.fill(top); c.restore(); }
+    const lg = c.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, "#1f2b33"); lg.addColorStop(1, "#2b3a44");
+    c.fillStyle = lg; c.fill(top);
+    c.strokeStyle = "rgba(200,220,235,.05)"; c.lineWidth = .5; c.stroke(top);          // 県のさかい（うすく）
+    c.strokeStyle = "rgba(220,235,245,.16)"; c.lineWidth = .6;                           // 海岸（白っぽい細線）
+    for (const g of REGIONS) for (const ring of g.rings){ c.beginPath(); ring.forEach((q, i) => { const t = P(q[0], q[1], 0); i ? c.lineTo(t[0], t[1]) : c.moveTo(t[0], t[1]); }); c.closePath(); c.stroke(); }
+    // 海溝・トラフ：うすい点線だけ（名前は出さない）
+    c.save(); c.setLineDash([2, 4]); c.lineWidth = 1; c.strokeStyle = "rgba(255,200,120,.35)";
+    for (const t of K3D_TRENCH){ c.beginPath(); t.pts.forEach((q, i) => { const a = P(q[0], q[1]); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); }); c.stroke(); }
+    c.restore();
+  }
+  const c = cv.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(k3dLand, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // 地震の震源と、揺れの広がり（P波・S波の目安の輪）
+  const eq = kWave ? kWave.earthquake : (eewActive && mapState.kind === "eew" ? mapState.data?.earthquake : null);
+  const hy = eq?.hypocenter;
+  if (hy && isFinite(+hy.longitude) && isFinite(+hy.latitude)){
+    const lon = +hy.longitude, lat = +hy.latitude, dep = +hy.depth || 0;
+    const ot = new Date(String(eq.originTime || "").replace(/\//g, "-").replace(" ", "T") + "+09:00").getTime();
+    const sec = (Date.now() - ot) / 1000;
+    const ring = (kmR, col, w) => { if (!(kmR > 0) || kmR > 1500) return; c.beginPath();
+      for (let i = 0; i <= 120; i++){ const a = i / 120 * 6.2832, q = P(lon + kmR * Math.cos(a) / (111 * Math.cos(lat * Math.PI / 180)), lat + kmR * Math.sin(a) / 111); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
+      c.save(); c.shadowColor = col; c.shadowBlur = 12; c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.restore(); };
+    if (isFinite(sec) && sec > 0 && sec < 400){
+      const R = v => Math.sqrt(Math.max(0, (v * sec) ** 2 - dep * dep));
+      ring(R(6.6), "rgba(90,180,255,.9)", 1.6); ring(R(3.8), "rgba(255,60,80,1)", 2.6);
+    }
+    const e = P(lon, lat);
+    c.save(); c.shadowColor = "#ff2040"; c.shadowBlur = 16; c.lineWidth = 3; c.strokeStyle = "#ff3050"; c.beginPath();
+    c.moveTo(e[0] - 8, e[1] - 5); c.lineTo(e[0] + 8, e[1] + 5); c.moveTo(e[0] + 8, e[1] - 5); c.lineTo(e[0] - 8, e[1] + 5); c.stroke(); c.restore();
+  }
+  // 観測点の光る柱（遠いものから順にかく）。静かなときも短い水色の線が立つ
+  const list = [];
+  for (const [px, py, , , , I] of shakePts){
+    const lon = 137 + (px - 170.48) / 20.17, lat = 37 - (py - 226.5) / 24.56;
+    const z = 14 + Math.min(380, Math.max(0, I + 3) ** 1.8 * 9);
+    const b = P(lon, lat, 0); list.push([b[2], lon, lat, z, I, b]);
+  }
+  list.sort((a, b) => b[0] - a[0]);
+  c.lineCap = "round"; c.globalCompositeOperation = "lighter";
+  for (const [, lon, lat, z, I, b] of list){
+    const [R, G, B] = k3dColor(I), sc = b[3], strong = I >= 1;
+    const t = P(lon, lat, z), w = Math.max(.9, (strong ? 3.2 : 1.4) * sc);
+    if (strong){ c.strokeStyle = `rgba(${R},${G},${B},.22)`; c.lineWidth = w * 3; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(t[0], t[1]); c.stroke(); }
+    c.strokeStyle = `rgba(${R},${G},${B},${strong ? .95 : I < -1 ? .45 : .7})`; c.lineWidth = w;
+    c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(t[0], t[1]); c.stroke();
+  }
+  c.globalCompositeOperation = "source-over";
+  // 右の列：町ごとの揺れの線グラフと、いまの数字（近くの観測点のいちばん強い値）
+  if (k3dHistRef !== shakePts){ k3dHistRef = shakePts;
+    K3D_CITY.forEach(([, lon, lat], k) => { let best = null;
+      for (const [px, py, , , , I] of shakePts){ const lo = 137 + (px - 170.48) / 20.17, la = 37 - (py - 226.5) / 24.56;
+        if (Math.abs(lo - lon) < .3 && Math.abs(la - lat) < .25 && (best == null || I > best)) best = I; }
+      const h = k3dHist[k]; h.push(best); if (h.length > 90) h.shift(); }); }
+  { const X = W - K3D_COL, top0 = 40, rh = (H - top0 - 8) / K3D_CITY.length;
+    c.fillStyle = "rgba(2,8,14,.6)"; c.fillRect(X, 0, K3D_COL, H);
+    c.strokeStyle = "rgba(120,200,230,.18)"; c.lineWidth = 1; c.beginPath(); c.moveTo(X + .5, 0); c.lineTo(X + .5, H); c.stroke();
+    c.font = "9px sans-serif"; c.fillStyle = "rgba(150,200,225,.7)"; c.fillText("各地の揺れ", X + 6, 26);
+    K3D_CITY.forEach(([name], k) => {
+      const y = top0 + k * rh, h = k3dHist[k], v = h[h.length - 1], gx = X + 4, gw = K3D_COL - 46, gh = rh - 8;
+      // 線グラフ（震度-3〜7）
+      c.strokeStyle = "rgba(255,255,255,.06)"; c.beginPath(); c.moveTo(gx, y + gh + .5); c.lineTo(gx + gw, y + gh + .5); c.stroke();
+      c.beginPath(); let on = false;
+      h.forEach((q, i) => { if (q == null){ on = false; return; } const xx = gx + gw * (i + 90 - h.length) / 89, yy = y + gh - gh * Math.max(0, Math.min(1, (q + 3) / 10));
+        on ? c.lineTo(xx, yy) : c.moveTo(xx, yy); on = true; });
+      const [R, G, B] = v == null ? [120, 140, 160] : k3dColor(v);
+      c.strokeStyle = `rgb(${R},${G},${B})`; c.lineWidth = 1; c.stroke();
+      c.textAlign = "right"; c.font = "bold 12px ui-monospace,Menlo,monospace"; c.fillStyle = `rgb(${R},${G},${B})`;
+      c.fillText(v == null ? "—" : Math.max(0, v).toFixed(1), W - 5, y + gh * .55);
+      c.font = "9px sans-serif"; c.fillStyle = "rgba(210,225,235,.8)"; c.fillText(name, W - 5, y + gh + 1); c.textAlign = "left";
+    }); }
+  // あなたの場所（水色の旗）
+  const me = myRegion && REGION_BY_CODE.get(myRegion);
+  if (me){ const q = P(me.label[0], me.label[1]);
+    c.fillStyle = "#ffc400"; c.strokeStyle = "rgba(0,0,0,.7)"; c.lineWidth = 1; c.beginPath(); c.arc(q[0], q[1], 4.5, 0, 6.2832); c.fill(); c.stroke(); }
+  // 左上に時刻
+  c.font = "bold 16px ui-monospace,Menlo,monospace"; c.fillStyle = "rgba(225,240,255,.95)";
+  c.fillText(k3dTime, 10, 26);
+}
+(function k3dControls(){
+  const cv = $("k3d"); let drag = null, pinch = null, lastTap = 0;
+  const save = () => store.set("k3dView5", k3dV);
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  cv.addEventListener("touchstart", e => {
+    if (e.touches.length === 2){ pinch = {d:dist(e.touches), z:k3dV.zoom}; drag = null; e.preventDefault(); return; }
+    const t = e.touches[0]; drag = {x:t.clientX, y:t.clientY, yaw:k3dV.yaw, pitch:k3dV.pitch, mode:null};
+    const now = Date.now(); if (now - lastTap < 300){ k3dV = Object.assign({}, K3D_DEF); save(); k3dDraw(); } lastTap = now;
+  }, {passive:false});
+  cv.addEventListener("touchmove", e => {
+    if (pinch && e.touches.length === 2){ e.preventDefault(); k3dV.zoom = Math.max(.7, Math.min(6, pinch.z * dist(e.touches) / pinch.d)); k3dDraw(); return; }
+    if (!drag) return; const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    if (!drag.mode && Math.hypot(dx, dy) > 8) drag.mode = Math.abs(dx) > Math.abs(dy) ? "turn" : "scroll";
+    if (drag.mode !== "turn") return;
+    e.preventDefault(); k3dV.yaw = drag.yaw + dx * 0.4; k3dDraw();
+  }, {passive:false});
+  cv.addEventListener("touchend", () => { if (drag || pinch){ drag = null; pinch = null; save(); } });
+  window.addEventListener("resize", () => k3dDraw(true));
+  setInterval(() => { if (kWave || eewActive) k3dDraw(); }, 500);   // 地震のあいだは輪を動かす
+  setTimeout(k3dSetup, 0);
+})();
 $("kminiBase").src = KMONI_RELAY + "data/map_img/CommonImg/base_map_w.gif";
 $("kmini").onclick = () => $("kmini").classList.toggle("kbig");
 setInterval(tickKmoni, 2000); tickKmoni();
