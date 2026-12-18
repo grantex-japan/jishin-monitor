@@ -82,6 +82,53 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .lv.l0{background:#1f6b3e;color:#d6ffe6}.lv.l1{background:#8a7a00;color:#fff7c0}.lv.l2{background:#c25a00;color:#fff}.lv.l3{background:#c0001b;color:#fff}.lv.lx{background:#33415f;color:#cfd8ee}
 .sw canvas{width:100%;height:80px;display:block;margin-top:4px}
 .sw .note{font-size:12px;color:var(--sub);margin-top:2px}
+  /* 後発地震注意情報・南海トラフ地震臨時情報（出ているあいだ、右の欄に出す） */
+  #kohCard{display:none}
+  body.koh #kohCard{display:block}
+  body.koh:not(.kohSpace) #spaceCard{display:none}
+  .koh{border-bottom:1px solid var(--line);padding:0 0 10px}
+  .koh .band{background:#e8590c;color:#fff;padding:9px 12px;font-weight:800;font-size:15px;line-height:1.3}
+  .koh .band.nk{background:#b00020}
+  .koh .band small{display:block;font-size:11px;font-weight:600;opacity:.9;margin-top:2px}
+  .koh .per{margin:8px 12px 0;padding:6px 9px;background:#3a2410;border:1px solid #e8590c;border-radius:4px;font-size:13px;font-weight:700;color:#ffd8b0}
+  .koh .hl{margin:8px 12px 0;font-size:12px;line-height:1.55;color:var(--text)}
+  .koh h3{margin:10px 12px 4px;font-size:12.5px;color:#ffd08a}
+  .koh figure{margin:0 12px;cursor:zoom-in}
+  .koh figure img{width:100%;display:block;border-radius:3px;background:#fff}
+  .koh figcaption{font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.4}
+  .koh ul{margin:6px 12px 0 28px;padding:0;font-size:12px;line-height:1.6}
+  .koh ul b{color:#ff8f8f}
+  .koh .note{margin:8px 12px 0;font-size:10.5px;color:var(--sub);line-height:1.5}
+  .koh .tg{margin:8px 12px 0;display:flex;gap:6px}
+  .koh .ar{font-weight:600;font-size:11.5px}
+  .koh .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 12px}
+  .koh .pair figure{margin:0}
+  .koh .pair img{height:200px;object-fit:contain}
+  .koh .mdl{display:flex;gap:4px;margin:0 12px 6px}
+  .koh .mdl button{flex:1;font-size:11px;padding:3px}
+  .koh .mdl button.on{background:#e8590c;color:#fff;border-color:#e8590c}
+  /* 文字の箱：カーソルを当てると虫眼鏡になり、ふちが光る。押すと大きく出る */
+  .koh .kbox{margin:8px 6px 0;padding:2px 0 6px;border:1px solid transparent;border-radius:6px;cursor:zoom-in;transition:background .15s,border-color .15s}
+  .koh .kbox:hover{background:rgba(255,200,120,.08);border-color:#e8590c}
+  .koh .kbox .per{margin-top:6px}
+  .koh .zm{margin:4px 12px 0;font-size:10.5px;color:var(--sub);text-align:right}
+  .koh .kbox:hover .zm{color:#ffd08a}
+  #kohBig .txt{display:none;background:#111a2e;color:var(--text);border:2px solid #e8590c;border-radius:8px;padding:22px 28px;max-width:min(900px,92vw);max-height:90vh;overflow:auto;cursor:zoom-out}
+  #kohBig.t .txt{display:block}
+  #kohBig.t img{display:none}
+  #kohBig .txt .bt{font-size:22px;font-weight:800;color:#ffb070;margin-bottom:12px}
+  #kohBig .txt .per{font-size:21px;font-weight:700;color:#ffd8b0;background:#3a2410;border:1px solid #e8590c;border-radius:6px;padding:10px 14px;line-height:1.5}
+  #kohBig .txt .ar{font-size:18px}
+  #kohBig .txt .hl{font-size:20px;line-height:1.8;margin-top:14px}
+  #kohBig .txt h3{display:none}
+  #kohBig .txt ul{font-size:21px;line-height:1.8;margin:0;padding-left:28px}
+  #kohBig .txt ul b{color:#ff8f8f}
+  #kohBig .txt .zm{display:none}
+  .koh .tg button{flex:1;font-size:11px}
+  #kohBig{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out;padding:20px}
+  #kohBig.show{display:flex}
+  #kohBig img{max-width:100%;max-height:100%;background:#fff;border-radius:4px}
+
 .card{margin:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .card h3{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px}
 .card h3 small{margin-left:auto;color:var(--sub);font-weight:400}
@@ -123,7 +170,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：11</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：12</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -174,11 +221,13 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <div id="qlist"><div class="q"><div></div><div class="mt">読み込み中…</div></div></div>
 </section>
 
-<section class="card">
+<section class="card" id="kohCard"><div id="kohatsu"></div></section>
+<section class="card" id="spaceCard">
   <h3>宇宙と空の様子<small id="spaceTime"></small></h3>
   <div id="spaceCards"></div>
 </section>
 
+<div id="kohBig"><img alt=""><div class="txt"></div></div>
 <footer>
   出どころ：地震・津波・緊急地震速報・天気＝気象庁／宇宙と空＝アメリカ海洋大気庁（NOAA）宇宙天気予報センター（地磁気の下がり具合は京都大学の値）（P2P地震情報から受け取り。つながらないときは気象庁の地震情報）／地図の区域＝気象庁／「強震モニタ」は防災科学技術研究所のページです。<br>
   このページは自分で地震を予測しません。気象庁の発表をそのまま出しています。<br>
@@ -733,7 +782,117 @@ function askGeoIfAuto(){ if (myHow === "geo") askGeo(); }
 if (store.get("soundOk", false)) $("soundBox").querySelector("button").textContent = "音をオンにする（開くたびに必要です）";
 if (myRegion) setMyRegion(myRegion, myHow); else drawMap();
 askGeoIfAuto(); setInterval(askGeoIfAuto, 10 * 60e3);
+/* ===== 北海道・三陸沖後発地震注意情報／南海トラフ地震臨時情報（気象庁の発表をそのまま出す） =====
+   気象庁の防災情報XMLの一覧から受け取る。図は気象庁のページの「想定される震度や津波の高さ」（中央防災会議の想定）を
+   アプリに入れておいたもの。注意の期間は、気象庁・内閣府の決まり（後発＝地震から1週間、南海の巨大地震警戒＝2週間、巨大地震注意＝1週間） */
+const JMA_FEED = "https://www.data.jma.go.jp/developer/xml/feed/";
+const KOH_KINDS = {"北海道・三陸沖後発地震注意情報":"ncj", "南海トラフ地震臨時情報":"nankai"};
+let kohState = store.get("kohState", {});   // {ncj:{...}, nankai:{...}}
+let kohDone = new Set(store.get("kohDone", []));
+let kohShowSpace = false;
+const z2h = t => String(t || "").replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/．/g, ".");
+async function loadKohatsu(first){
+  try {
+    const xml = await (await fetch(JMA_FEED + (first ? "eqvol_l.xml" : "eqvol.xml"), {cache:"no-store"})).text();
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const list = [...doc.getElementsByTagName("entry")].map(e => ({
+      title: e.getElementsByTagName("title")[0]?.textContent || "", id: e.getElementsByTagName("id")[0]?.textContent || "",
+      updated: e.getElementsByTagName("updated")[0]?.textContent || ""}))
+      .filter(e => KOH_KINDS[e.title] && !kohDone.has(e.id)).sort((a, b) => a.updated < b.updated ? -1 : 1);
+    for (const e of list) await readKohatsu(e, first);
+  } catch(err){}
+  renderKohatsu();
+}
+async function readKohatsu(e, first){
+  const x = new DOMParser().parseFromString(await (await fetch(e.id, {cache:"no-store"})).text(), "application/xml");
+  const tag = n => x.getElementsByTagName(n)[0]?.textContent?.trim() || "";
+  const kind = KOH_KINDS[e.title], type = tag("InfoType"), rep = new Date(tag("ReportDateTime"));
+  const head = tag("Headline").replace(/\s+/g, ""), body = (x.getElementsByTagName("Text")[1]?.textContent || head);
+  kohDone.add(e.id); store.set("kohDone", [...kohDone].slice(-200));
+  if (isNaN(rep)) return;
+  const old = kohState[kind];
+  if (old && old.report > rep.getTime()) return;            // 古い発表は使わない
+  if (type === "取消"){ delete kohState[kind]; store.set("kohState", kohState); return; }
+  // もとの地震の時刻（本文の「（１８日）２１時５４分」）。わからなければ発表の時刻
+  let origin = rep.getTime();
+  const m = z2h(body).match(/[（(](\d+)日[）)](\d+)時(\d+)分/);
+  if (m){ const d = new Date(rep); d.setDate(+m[1]); d.setHours(+m[2], +m[3], 0, 0); if (d > rep) d.setMonth(d.getMonth() - 1); origin = d.getTime(); }
+  let key = "", days = 7;
+  if (kind === "nankai"){
+    key = /巨大地震警戒/.test(head) ? "巨大地震警戒" : /巨大地震注意/.test(head) ? "巨大地震注意" : /調査終了/.test(head) ? "調査終了" : /調査中/.test(head) ? "調査中" : "";
+    days = key === "巨大地震警戒" ? 14 : key === "調査中" ? 1 : 7;
+    if (key === "調査終了"){ delete kohState[kind]; store.set("kohState", kohState); return; }
+  }
+  const s = {kind, title:e.title, key, report:rep.getTime(), origin, until:origin + days * 864e5, head:z2h(head), id:e.id};
+  kohState[kind] = s; store.set("kohState", kohState);
+  // 新しく出たもの（1時間以内）だけ、読み上げて知らせる
+  if (!first || Date.now() - rep.getTime() < 3600e3){
+    if (Date.now() - rep.getTime() < 3600e3){
+      const name = e.title + (key ? "、" + key : "");
+      speak(`気象庁が、${name}を発表しました。` + (kind === "ncj" ? "北海道から千葉県の太平洋沿岸では、地震と津波への備えを確認してください。" : "政府や自治体の呼びかけに従ってください。"));
+    }
+  }
+}
+const KOH_INFO = {
+  ncj: {fig:"figs/kouhatsu_tsunami.png", cap:"想定される最大クラスの津波の高さ（満潮時）　左：日本海溝モデル　右：千島海溝モデル",
+    fig2:"figs/kouhatsu_source.png", cap2:"想定震源域（赤い所）",
+    list:["<b>北海道</b>：根室市〜えりも町で10〜20mをこえる（えりも町で30m弱）。苫小牧市・函館市などで10m程度",
+      "<b>青森県</b>：太平洋沿岸で10〜20m程度（八戸市で25mをこえる所も）",
+      "<b>岩手県</b>：10〜20m程度（宮古市で約30m）",
+      "<b>宮城県・福島県</b>：場所によって10mをこえる",
+      "<b>揺れ</b>：北海道厚岸町付近で震度7、えりも町から東の沿岸で震度6強、青森県の太平洋沿岸・岩手県南部の一部で震度6強"],
+    area:"北海道から千葉県の太平洋沿岸を中心とする地域"},
+  nankai: {fig:"figs/nankai_tsunami.png", cap:"想定される最大クラスの津波の高さ（満潮時）",
+    fig2:"figs/nankai_source.png", cap2:"想定震源域（赤い線の内側）",
+    list:["<b>津波</b>：関東地方から九州地方の太平洋沿岸の広い地域で10mをこえる",
+      "<b>揺れ</b>：静岡県から宮崎県の一部で震度7。そのまわりの広い地域で震度6強〜6弱"],
+    area:"関東地方から九州地方の太平洋沿岸を中心とする地域"}
+};
+// 北海道・三陸沖：もとの地震が北海道の沖なら千島海溝モデル、それ以外は日本海溝モデルの津波の図を先に出す（ボタンで切りかえ）
+let kohModelSel = null;
+function kohModel(s){ if (kohModelSel) return kohModelSel; const m = (s.head || "").match(/に(.+?)を震源/);
+  return m && /北海道|根室|釧路|十勝|日高|千島|色丹|択捉|国後|浦河|襟裳/.test(m[1]) ? "chishima" : "nihon"; }
+function kohFig(s, k){ return s.kind === "ncj" ? `figs/kouhatsu_tsunami_${kohModel(s)}.png` : k.fig; }
+function kohCap(s, k){ return s.kind === "ncj" ? `津波の高さ（満潮時・${kohModel(s) === "chishima" ? "千島海溝" : "日本海溝"}モデル）` : "津波の高さ（満潮時）"; }
+function renderKohatsu(){
+  const now = Date.now();
+  const act = Object.values(kohState).filter(s => s && s.until > now).sort((a, b) => b.report - a.report);
+  document.body.classList.toggle("koh", act.length > 0);
+  document.body.classList.toggle("kohSpace", kohShowSpace);
+  const el = $("kohatsu"); if (!act.length){ el.innerHTML = ""; return; }
+  const f = t => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, "0")}分`; };
+  el.innerHTML = act.map(s => { const k = KOH_INFO[s.kind], left = Math.ceil((s.until - now) / 864e5);
+    return `<div class="koh">
+    <div class="band${s.kind === "nankai" ? " nk" : ""}">${esc(s.title)}${s.key ? "（" + esc(s.key) + "）" : ""}<small>気象庁 ${f(s.report)} 発表</small></div>
+    <div class="kbox" data-ttl="${esc(s.title)}"><div class="per">注意する期間：${f(s.until)}ごろまで（あと${left}日）<br><span class="ar">対象：${k.area}</span></div>
+      <div class="hl">${esc(s.head)}</div><div class="zm">🔍 押すと大きくなります</div></div>
+    <div class="tg"><button data-koh="space">${kohShowSpace ? "宇宙のグラフをしまう" : "宇宙のグラフも見る"}</button></div>
+    <div class="kbox" data-ttl="最大クラスの地震が起きた場合の、国の想定"><h3>最大クラスの地震が起きた場合の、国の想定</h3>
+      <ul>${k.list.map(t => `<li>${t}</li>`).join("")}</ul><div class="zm">🔍 押すと大きくなります</div></div>
+    <h3>左：どこの沿岸に、どれぐらいの津波か　右：想定震源域</h3>
+    ${s.kind === "ncj" ? `<div class="mdl">${["chishima", "nihon"].map(m => `<button data-mdl="${m}" class="${kohModel(s) === m ? "on" : ""}">${m === "chishima" ? "千島海溝モデル" : "日本海溝モデル"}</button>`).join("")}</div>` : ""}
+    <div class="pair">
+      <figure data-big="${kohFig(s, k)}"><img src="${kohFig(s, k)}" alt=""><figcaption>${kohCap(s, k)}</figcaption></figure>
+      <figure data-big="${k.fig2}"><img src="${k.fig2}" alt=""><figcaption>${k.cap2}</figcaption></figure>
+    </div>
+    <div class="zm" style="margin-top:2px">🔍 図を押すと大きくなります</div>
+    <div class="note">図と数字：気象庁のページ（「想定される震度や津波の高さ」「情報の発表基準」。中央防災会議の想定）。いちばん大きな地震が起きた場合の想定で、必ず起きるという意味ではありません。このアプリは自分で予測していません。</div>
+  </div>`; }).join("");
+}
+document.addEventListener("click", ev => {
+  const fg = ev.target.closest("#kohatsu figure[data-big]");
+  if (fg){ $("kohBig").querySelector("img").src = fg.dataset.big; $("kohBig").classList.remove("t"); $("kohBig").classList.add("show"); return; }
+  const kb = ev.target.closest("#kohatsu .kbox");
+  if (kb){ $("kohBig").querySelector(".txt").innerHTML = `<div class="bt">${esc(kb.dataset.ttl)}</div>` + kb.innerHTML;
+    $("kohBig").classList.add("show", "t"); return; }
+  if (ev.target.closest("#kohBig")){ $("kohBig").classList.remove("show"); return; }
+  const mb = ev.target.closest("#kohatsu [data-mdl]"); if (mb){ kohModelSel = mb.dataset.mdl; renderKohatsu(); return; }
+  if (ev.target.closest("#kohatsu [data-koh=space]")){ kohShowSpace = !kohShowSpace; renderKohatsu(); }
+});
+
+
 loadQuakes(true); setInterval(loadQuakes, 60e3);
+loadKohatsu(true); setInterval(() => loadKohatsu(false), 60e3); setInterval(renderKohatsu, 10 * 60e3);
 loadTsunami(); setInterval(loadTsunami, 5 * 60e3);
 fetch(`${API}/history?codes=556&limit=1`, {cache:"no-store"}).then(r => r.json()).then(a => { const d = a[0]; if (!d || d.test) return;
   const t = parseJst(d.issue?.time); if (t && Date.now() - t < 3 * 60e3) showEEW(d, false); }).catch(() => {});
