@@ -133,7 +133,7 @@ button.small{min-height:34px;padding:4px 10px;font-size:13px}
 .card h3{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px}
 .card h3 small{margin-left:auto;color:var(--sub);font-weight:400}
 .k3dcard{background:#06121f;border-color:#1d3a5c}
-.k3dbox{position:relative;height:min(105vw,440px)}
+.k3dbox{position:relative;height:min(120vw,480px)}
 #k3d{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
 .k3dlg{display:flex;align-items:center;gap:6px;font-size:11px;color:#8fb3d9;padding:5px 10px}
 .k3dlg i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,rgb(0,150,200),rgb(0,220,255),rgb(80,255,220),rgb(230,255,60),rgb(255,225,30),rgb(255,150,20),rgb(255,60,30),rgb(255,20,90),rgb(255,80,230))}
@@ -181,7 +181,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：17</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：18</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -1014,8 +1014,8 @@ async function tickKmoni(){
 /* ===== 立体（3D）の強震モニタ =====
    斜めから見下ろした日本の上に、観測点ごとに光る柱を立てる。柱の高さと色＝いまの揺れの強さ（強震モニタの値）。
    暗い海に、厚みのある陸、明るく光る柱で、かっこよく・見やすく。 */
-const K3D_DEF = {yaw:-14, pitch:56, zoom:1, cx:137.6, cy:37.2};
-let k3dOn = true, k3dV = Object.assign({}, K3D_DEF, store.get("k3dView5", {}));
+const K3D_DEF = {yaw:34, pitch:40, zoom:1, cx:137.6, cy:37.2};
+let k3dOn = true, k3dV = Object.assign({}, K3D_DEF, store.get("k3dView6", {}));
 let k3dLand = null, k3dLandKey = "";
 const K3D_COS = Math.cos(37 * Math.PI / 180);
 // 海溝・トラフのおおよその位置（地図に目安として引く線）
@@ -1161,7 +1161,7 @@ function k3dDraw(force){
 }
 (function k3dControls(){
   const cv = $("k3d"); let drag = null, pinch = null, lastTap = 0;
-  const save = () => store.set("k3dView5", k3dV);
+  const save = () => store.set("k3dView6", k3dV);
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   cv.addEventListener("touchstart", e => {
     if (e.touches.length === 2){ pinch = {d:dist(e.touches), z:k3dV.zoom}; drag = null; e.preventDefault(); return; }
