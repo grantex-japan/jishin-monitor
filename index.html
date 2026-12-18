@@ -181,7 +181,7 @@ window.__errs = []; window.addEventListener("error", e => window.__errs.push((e.
   <h1>地震モニター</h1>
   <div class="clock" id="clock">--:--:--</div>
 </header>
-<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：16</span>あなたの場所：<b id="placeName">調べています…</b>
+<div class="place"><span style="width:100%;font-size:12px;color:#7fd3ff">この画面の版：17</span>あなたの場所：<b id="placeName">調べています…</b>
   <button class="small" id="btnGeo">GPSで調べ直す</button><button class="small" id="btnPlace">地域を選ぶ</button></div>
 
 <div class="sound" id="soundBox">音を出すには、一度ここを押してください（iPhoneの決まりです）
@@ -1050,7 +1050,7 @@ function k3dProj(W, H){
 }
 // 揺れの強さ → 明るい色（暗い背景でもよく見える色にした）
 function k3dColor(I){
-  const st = [[-3, [0, 150, 200]], [-1, [0, 220, 255]], [0, [80, 255, 220]], [1, [230, 255, 60]], [2, [255, 225, 30]],
+  const st = [[-3, [60, 210, 255]], [-1, [0, 235, 255]], [0, [80, 255, 220]], [1, [230, 255, 60]], [2, [255, 225, 30]],
     [3, [255, 150, 20]], [4, [255, 60, 30]], [5, [255, 20, 90]], [6, [255, 80, 230]], [7, [255, 255, 255]]];
   if (I <= st[0][0]) return st[0][1]; if (I >= 7) return st[9][1];
   for (let i = 1; i < st.length; i++) if (I <= st[i][0]){ const [a, ca] = st[i - 1], [b, cb] = st[i], t = (I - a) / (b - a);
@@ -1080,12 +1080,12 @@ function k3dDraw(force){
     const dz = z => P(k3dV.cx, k3dV.cy, z)[1] - P(k3dV.cx, k3dV.cy, 0)[1];
     const TH = 30;
     for (let z = -TH; z < 0; z += 3){ const f = (z + TH) / TH;
-      c.fillStyle = `rgb(${Math.round(6 + 14 * f)},${Math.round(12 + 18 * f)},${Math.round(16 + 20 * f)})`;
+      c.fillStyle = `rgb(${Math.round(18 + 30 * f)},${Math.round(28 + 40 * f)},${Math.round(38 + 48 * f)})`;
       c.save(); c.translate(0, dz(z)); c.fill(top); c.restore(); }
-    const lg = c.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, "#1f2b33"); lg.addColorStop(1, "#2b3a44");
+    const lg = c.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, "#4a5d6c"); lg.addColorStop(1, "#5c7282");
     c.fillStyle = lg; c.fill(top);
-    c.strokeStyle = "rgba(200,220,235,.05)"; c.lineWidth = .5; c.stroke(top);          // 県のさかい（うすく）
-    c.strokeStyle = "rgba(220,235,245,.16)"; c.lineWidth = .6;                           // 海岸（白っぽい細線）
+    c.strokeStyle = "rgba(20,30,40,.35)"; c.lineWidth = .5; c.stroke(top);          // 県のさかい（うすく）
+    c.strokeStyle = "rgba(235,245,255,.55)"; c.lineWidth = .7;                           // 海岸（白っぽい細線）
     for (const g of REGIONS) for (const ring of g.rings){ c.beginPath(); ring.forEach((q, i) => { const t = P(q[0], q[1], 0); i ? c.lineTo(t[0], t[1]) : c.moveTo(t[0], t[1]); }); c.closePath(); c.stroke(); }
     // 海溝・トラフ：うすい点線だけ（名前は出さない）
     c.save(); c.setLineDash([2, 4]); c.lineWidth = 1; c.strokeStyle = "rgba(255,200,120,.35)";
@@ -1119,12 +1119,12 @@ function k3dDraw(force){
     const b = P(lon, lat, 0); list.push([b[2], lon, lat, z, I, b]);
   }
   list.sort((a, b) => b[0] - a[0]);
-  c.lineCap = "round"; c.globalCompositeOperation = "lighter";
+  c.lineCap = "round";
   for (const [, lon, lat, z, I, b] of list){
     const [R, G, B] = k3dColor(I), sc = b[3], strong = I >= 1;
     const t = P(lon, lat, z), w = Math.max(.9, (strong ? 3.2 : 1.4) * sc);
     if (strong){ c.strokeStyle = `rgba(${R},${G},${B},.22)`; c.lineWidth = w * 3; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(t[0], t[1]); c.stroke(); }
-    c.strokeStyle = `rgba(${R},${G},${B},${strong ? .95 : I < -1 ? .45 : .7})`; c.lineWidth = w;
+    c.strokeStyle = `rgba(${R},${G},${B},${strong ? 1 : I < -1 ? .75 : .95})`; c.lineWidth = strong ? w : Math.min(w, 1.3);
     c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(t[0], t[1]); c.stroke();
   }
   c.globalCompositeOperation = "source-over";
